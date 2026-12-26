@@ -8,3 +8,4 @@ out
 .vercel
 public/demo/
 .netlify
+.env*
