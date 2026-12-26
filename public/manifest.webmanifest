@@ -1,0 +1,14 @@
+{
+  "name": "Auralis",
+  "short_name": "Auralis",
+  "description": "Music with an aura. By Aurora Empire.",
+  "start_url": "/auralis/",
+  "scope": "/auralis/",
+  "display": "standalone",
+  "background_color": "#04030a",
+  "theme_color": "#04030a",
+  "icons": [
+    { "src": "/auralis/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/auralis/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
