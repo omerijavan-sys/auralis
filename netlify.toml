@@ -6,9 +6,4 @@
   NODE_VERSION = "20"
   NEXT_TELEMETRY_DISABLED = "1"
 
-# Visitors reach Auralis at auroraprime.co.ke/auralis (a rewrite on the main site).
-# The bare Netlify address goes there too.
-[[redirects]]
-  from = "/"
-  to = "/auralis/"
-  status = 302
+# Auralis is served from the site root.

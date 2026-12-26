@@ -39,9 +39,8 @@ listener, artists can't change counts or badges, banned accounts can't act.
 ```bash
 npm install
 cp .env.example .env.local   # fill in
-npm run dev                  # http://localhost:3000/auralis
+npm run dev                  # http://localhost:3000
 NEXT_PUBLIC_AURALIS_DEMO=1 npm run dev   # sample songs, no keys needed
 ```
 
-Hosting: basePath `/auralis`, served behind `auroraprime.co.ke/auralis` by a rewrite in the
-AURORA-EMPIRE site (same pattern as XORA and Prime Pay).
+Hosting: served from the root of `https://auralis.auroraprime.co.ke` (basePath empty).
