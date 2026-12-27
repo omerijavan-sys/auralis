@@ -12,6 +12,7 @@ import { fmtCount } from '@/lib/format';
 import { TrackRow, RowsSkeleton } from '@/components/Tracks';
 import { Artwork } from '@/components/Artwork';
 import { usePlayer } from '@/components/player/PlayerProvider';
+import { spotifySearchUrl } from '@/lib/applemusic';
 
 const TILE = [
   'from-amber-400 to-rose-600', 'from-fuchsia-500 to-indigo-600', 'from-violet-500 to-cyan-500', 'from-pink-400 to-red-600',
@@ -77,6 +78,10 @@ export function SearchView() {
           <input ref={inputRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Songs, artists, vibes…"
             className="flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted" />
           {q && <button onClick={() => { setQ(''); inputRef.current?.focus(); }} className="icon-btn h-8 w-8" aria-label="Clear"><X className="h-4 w-4" /></button>}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2 text-[13px]">
+          <Link href="/apple-music" className="glass-pill px-3 py-1.5 text-rose-200">Apple Music: play your subscription here</Link>
+          {searching && <a href={spotifySearchUrl(q)} target="_blank" rel="noopener noreferrer" className="glass-pill px-3 py-1.5 text-emerald-200">Find &ldquo;{q}&rdquo; on Spotify</a>}
         </div>
       </div>
 

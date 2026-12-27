@@ -400,7 +400,11 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
       const d = (e.currentTarget as HTMLAudioElement).duration;
       if (Number.isFinite(d) && d > 0) set({ duration: d });
     };
-    const onPlaying = (e: Event) => isActive(e) && set({ playing: true, buffering: false });
+    const onPlaying = (e: Event) => {
+      if (!isActive(e)) return;
+      set({ playing: true, buffering: false });
+      window.dispatchEvent(new Event('auralis-player-play')); // Apple Music's player stops
+    };
     const onPause = (e: Event) => {
       if (!isActive(e)) return;
       listened.current.lastTick = 0;
@@ -622,6 +626,13 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
       playing: s.playing, position: s.position, duration: s.duration || t.duration || 0,
     }));
   }, [s]);
+
+  // Apple Music started (its own player, see lib/applemusic): ours stops.
+  useEffect(() => {
+    const stop = () => pause();
+    window.addEventListener('apple-music-play', stop);
+    return () => window.removeEventListener('apple-music-play', stop);
+  }, [pause]);
 
   useEffect(() => {
     if (!androidPlayer()) return;

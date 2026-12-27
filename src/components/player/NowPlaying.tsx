@@ -83,7 +83,7 @@ export function NowPlayingSheet({ preview = false }: { preview?: boolean }) {
           <p className="eyebrow">{p.vibe ? 'Vibe Radio' : 'Now playing'}</p>
           <p className="mt-0.5 flex items-center justify-center gap-1.5 text-sm font-semibold">
             {p.vibe && <Radio className="h-3.5 w-3.5 text-aura-cyan" />}
-            {p.vibe?.label ?? (t.source === 'auralis' ? 'Auralis Originals' : 'World catalogue')}
+            {p.vibe?.label ?? (t.source === 'auralis' ? 'Auralis Originals' : 'From Audius')}
           </p>
         </div>
         <button className={clsx('icon-btn', p.view === 'queue' && 'bg-white/10 text-white')} onClick={() => p.setView(p.view === 'queue' ? 'now' : 'queue')} aria-label="Up next">

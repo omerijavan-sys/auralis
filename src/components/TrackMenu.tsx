@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Gift, Heart, ListEnd, ListPlus, MoreHorizontal, Plus, Share2, SkipForward, UserRound } from 'lucide-react';
+import { ExternalLink, Gift, Heart, ListEnd, ListPlus, MoreHorizontal, Plus, Share2, SkipForward, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import type { Track } from '@/lib/types';
 import { usePlayer } from './player/PlayerProvider';
 import { addToPlaylist, createPlaylist, isLiked, toggleLike, useLibrary } from '@/lib/library';
 import { openPrimePay, tipUrl } from '@/lib/primepay';
+import { appleSearchUrl, spotifySearchUrl } from '@/lib/applemusic';
 import { artistHref } from '@/lib/links';
 
 export function TrackMenu({ track, className }: { track: Track; className?: string }) {
@@ -70,6 +71,8 @@ export function TrackMenu({ track, className }: { track: Track; className?: stri
                 {track.tipUsername && (
                   <a className={item} href={tipUrl(track.tipUsername, track.id)} onClick={openPrimePay}><Gift className="h-4 w-4 text-aura-gold" /> Tip the artist</a>
                 )}
+                <a className={item} href={spotifySearchUrl(`${track.title} ${track.artist}`)} target="_blank" rel="noopener noreferrer" onClick={done}><ExternalLink className="h-4 w-4" /> Find on Spotify</a>
+                <a className={item} href={appleSearchUrl(`${track.title} ${track.artist}`)} target="_blank" rel="noopener noreferrer" onClick={done}><ExternalLink className="h-4 w-4" /> Find on Apple Music</a>
                 <button className={item} onClick={share}><Share2 className="h-4 w-4" /> Share</button>
               </>
             ) : (

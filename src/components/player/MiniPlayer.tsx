@@ -27,7 +27,7 @@ export function MiniPlayer() {
               <Artwork src={t.artwork} seed={t.key} className={clsx('h-12 w-12', p.playing && 'shadow-[0_0_24px_rgba(var(--c1),.7)]')} rounded="rounded-[14px]" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14.5px] font-semibold">{t.title}</p>
-                <p className="truncate text-[12.5px] text-soft">{t.artist}</p>
+                <p className="truncate text-[12.5px] text-soft">{t.artist}<span className="text-muted"> · {t.source === 'auralis' ? 'Original' : 'Audius'}</span></p>
               </div>
               <button className="icon-btn h-10 w-10" onClick={(e) => { e.stopPropagation(); toggleLike(t); }} aria-label="Like">
                 <Heart className={clsx('h-5 w-5', isLiked(lib, t.key) ? 'fill-aura-pink text-aura-pink' : 'text-white')} />

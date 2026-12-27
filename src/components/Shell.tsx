@@ -3,9 +3,10 @@ import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
-import { Home, Library, LogIn, Mic2, Search, Sparkles, Users, Wallet } from 'lucide-react';
+import { Home, Library, LogIn, Mic2, Music2, Search, Sparkles, Users, Wallet } from 'lucide-react';
 import { Wordmark, Logo } from './Logo';
 import { MiniPlayer, Toast } from './player/MiniPlayer';
+import { AppleBar } from './player/AppleBar';
 import { NowPlaying } from './player/NowPlaying';
 import { usePlayer } from './player/PlayerProvider';
 import { useAuth } from './AuthProvider';
@@ -69,6 +70,9 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link href="/studio" className={clsx('flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium transition', active('/studio') ? 'bg-white/[0.09] text-white' : 'text-soft hover:bg-white/[0.05] hover:text-white')}>
               <Mic2 className="h-5 w-5" /> Artist Studio
             </Link>
+            <Link href="/apple-music" className={clsx('flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium transition', active('/apple-music') ? 'bg-white/[0.09] text-white' : 'text-soft hover:bg-white/[0.05] hover:text-white')}>
+              <Music2 className="h-5 w-5 text-rose-400" /> Apple Music
+            </Link>
             <a href={walletUrl()} onClick={openPrimePay} className="flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium text-soft transition hover:bg-white/[0.05] hover:text-white">
               <Wallet className="h-5 w-5 text-emerald-400" /> Prime Pay
             </a>
@@ -124,6 +128,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
+      <AppleBar />
       <MiniPlayer />
       <NowPlaying />
       <Toast />
