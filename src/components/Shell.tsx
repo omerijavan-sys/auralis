@@ -10,7 +10,7 @@ import { NowPlaying } from './player/NowPlaying';
 import { usePlayer } from './player/PlayerProvider';
 import { useAuth } from './AuthProvider';
 import { useLibrary } from '@/lib/library';
-import { walletUrl } from '@/lib/primepay';
+import { openPrimePay, walletUrl } from '@/lib/primepay';
 
 const NAV = [
   { href: '/', label: 'Home', icon: Home },
@@ -69,7 +69,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link href="/studio" className={clsx('flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium transition', active('/studio') ? 'bg-white/[0.09] text-white' : 'text-soft hover:bg-white/[0.05] hover:text-white')}>
               <Mic2 className="h-5 w-5" /> Artist Studio
             </Link>
-            <a href={walletUrl()} className="flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium text-soft transition hover:bg-white/[0.05] hover:text-white">
+            <a href={walletUrl()} onClick={openPrimePay} className="flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium text-soft transition hover:bg-white/[0.05] hover:text-white">
               <Wallet className="h-5 w-5 text-emerald-400" /> Prime Pay
             </a>
           </nav>

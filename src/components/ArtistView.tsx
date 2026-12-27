@@ -4,7 +4,7 @@ import { BadgeCheck, Gift, MapPin, Play, Shuffle, UserCheck, UserPlus } from 'lu
 import type { Artist, Track } from '@/lib/types';
 import { fmtCount } from '@/lib/format';
 import { toggleFollow, useLibrary } from '@/lib/library';
-import { tipUrl } from '@/lib/primepay';
+import { openPrimePay, tipUrl } from '@/lib/primepay';
 import { usePlayer } from './player/PlayerProvider';
 import { Artwork } from './Artwork';
 import { TrackRow } from './Tracks';
@@ -46,7 +46,7 @@ export function ArtistView({ artist, tracks }: { artist: Artist; tracks: Track[]
             {following ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />} {following ? 'Following' : 'Follow'}
           </button>
           {artist.tipUsername && (
-            <a href={tipUrl(artist.tipUsername)} className="btn bg-gradient-to-r from-amber-300 to-rose-500 text-black shadow-[0_0_30px_-6px_rgba(251,191,36,.8)]">
+            <a href={tipUrl(artist.tipUsername)} onClick={openPrimePay} className="btn bg-gradient-to-r from-amber-300 to-rose-500 text-black shadow-[0_0_30px_-6px_rgba(251,191,36,.8)]">
               <Gift className="h-4 w-4" /> Tip with Prime Pay
             </a>
           )}

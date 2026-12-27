@@ -7,7 +7,7 @@ import Link from 'next/link';
 import type { Track } from '@/lib/types';
 import { usePlayer } from './player/PlayerProvider';
 import { addToPlaylist, createPlaylist, isLiked, toggleLike, useLibrary } from '@/lib/library';
-import { tipUrl } from '@/lib/primepay';
+import { openPrimePay, tipUrl } from '@/lib/primepay';
 import { artistHref } from '@/lib/links';
 
 export function TrackMenu({ track, className }: { track: Track; className?: string }) {
@@ -68,7 +68,7 @@ export function TrackMenu({ track, className }: { track: Track; className?: stri
                 <button className={item} onClick={() => setPick(true)}><ListPlus className="h-4 w-4" /> Add to playlist</button>
                 <Link className={item} href={artistHref(track)} onClick={done}><UserRound className="h-4 w-4" /> Go to artist</Link>
                 {track.tipUsername && (
-                  <a className={item} href={tipUrl(track.tipUsername, track.id)}><Gift className="h-4 w-4 text-aura-gold" /> Tip the artist</a>
+                  <a className={item} href={tipUrl(track.tipUsername, track.id)} onClick={openPrimePay}><Gift className="h-4 w-4 text-aura-gold" /> Tip the artist</a>
                 )}
                 <button className={item} onClick={share}><Share2 className="h-4 w-4" /> Share</button>
               </>

@@ -12,7 +12,7 @@ import { listOriginals } from '@/lib/originals';
 import { audioDuration, squareCover, uploadFile } from '@/lib/upload';
 import { GENRES } from '@/lib/vibes';
 import { fmtCount, fmtTime } from '@/lib/format';
-import { walletUrl } from '@/lib/primepay';
+import { openPrimePay, walletUrl } from '@/lib/primepay';
 import type { Track } from '@/lib/types';
 
 const MOODS = ['Upbeat', 'Energizing', 'Romantic', 'Peaceful', 'Melancholy', 'Fiery', 'Cool', 'Sensual', 'Empowering', 'Easygoing'];
@@ -109,7 +109,7 @@ function Dashboard({ artistName, username, userId }: { artistName: string; usern
         {[{ l: 'Songs', v: tracks?.length ?? 0 }, { l: 'Plays', v: fmtCount(plays) }, { l: 'Likes', v: fmtCount(likes) }].map((x) => (
           <div key={x.l} className="glass rounded-[24px] p-5"><p className="h-display text-3xl">{x.v}</p><p className="text-xs text-soft">{x.l}</p></div>
         ))}
-        <a href={walletUrl()} className="glass group rounded-[24px] p-5 transition hover:bg-white/[0.08]">
+        <a href={walletUrl()} onClick={openPrimePay} className="glass group rounded-[24px] p-5 transition hover:bg-white/[0.08]">
           <Wallet className="h-6 w-6 text-emerald-400" />
           <p className="mt-2 font-semibold">Tips wallet</p>
           <p className="text-xs text-soft">Open Prime Pay</p>

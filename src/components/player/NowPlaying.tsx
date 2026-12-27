@@ -13,7 +13,7 @@ import { FxPanel } from './FxPanel';
 import { QueuePanel } from './QueuePanel';
 import { Artwork } from '../Artwork';
 import { isLiked, toggleLike, useLibrary } from '@/lib/library';
-import { tipUrl } from '@/lib/primepay';
+import { openPrimePay, tipUrl } from '@/lib/primepay';
 import { artistHref } from '@/lib/links';
 import { newRoomCode } from '@/lib/rooms';
 
@@ -152,7 +152,7 @@ export function NowPlayingSheet({ preview = false }: { preview?: boolean }) {
                   )}
                 </div>
                 {t.tipUsername ? (
-                  <a className={tool} href={tipUrl(t.tipUsername, t.id)}>
+                  <a className={tool} href={tipUrl(t.tipUsername, t.id)} onClick={openPrimePay}>
                     <span className={clsx(toolIcon, 'text-aura-gold')}><Gift className="h-5 w-5" /></span>Tip
                   </a>
                 ) : (
