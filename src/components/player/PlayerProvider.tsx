@@ -4,6 +4,7 @@ import type { Track, Vibe } from '@/lib/types';
 import { searchTracks, streamUrl, trending } from '@/lib/audius';
 import { recordListen } from '@/lib/library';
 import { artworkColors, seedColor } from '@/lib/color';
+import { androidPlayer } from '@/lib/android';
 import { logOriginalPlay } from '@/lib/originals';
 
 export type Repeat = 'off' | 'all' | 'one';
@@ -604,6 +605,37 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
   useEffect(() => {
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = s.playing ? 'playing' : 'paused';
   }, [s.playing]);
+
+  // Auralis for Android: the app's media notification and lock screen (window.AuroraPlayer), and its buttons.
+  const nativeKey = useRef('');
+  useEffect(() => {
+    const native = androidPlayer();
+    const t = s.current;
+    if (!native) return;
+    if (!t) { if (nativeKey.current) native.stop(); nativeKey.current = ''; return; }
+    // the position only needs sending when something else changes (the lock screen keeps counting by itself)
+    const key = `${t.key}|${s.playing}|${Math.round(s.duration)}`;
+    if (key === nativeKey.current) return;
+    nativeKey.current = key;
+    native.update(JSON.stringify({
+      title: t.title, artist: t.artist, art: t.artworkLarge ?? t.artwork ?? '',
+      playing: s.playing, position: s.position, duration: s.duration || t.duration || 0,
+    }));
+  }, [s]);
+
+  useEffect(() => {
+    if (!androidPlayer()) return;
+    const onAction = (e: Event) => {
+      const what = String((e as CustomEvent).detail ?? '');
+      if (what === 'play') resume();
+      else if (what === 'pause') pause();
+      else if (what === 'next') next();
+      else if (what === 'previous') prev();
+      else if (what.startsWith('seek:')) seek(Number(what.slice(5)) / 1000);
+    };
+    window.addEventListener('aurora-media', onAction);
+    return () => window.removeEventListener('aurora-media', onAction);
+  }, [next, pause, prev, resume, seek]);
 
   const api = useMemo<PlayerApi>(() => ({
     ...s,

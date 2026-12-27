@@ -6,6 +6,7 @@ import { Loader2, Mail } from 'lucide-react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { Logo } from '@/components/Logo';
 import { AUTH_RETURN_URL, BASE_PATH } from '@/lib/env';
+import { androidPlayer, APP_SIGN_IN_RETURN } from '@/lib/android';
 
 type Mode = 'signin' | 'signup' | 'link';
 
@@ -33,6 +34,18 @@ export function LoginForm() {
     setBusy('google');
     setError(null);
     const supabase = supabaseBrowser();
+    const app = androidPlayer();
+    if (app) {
+      // Google won't sign in inside an app: finish in the phone's browser, which sends the app back here signed in.
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google', options: { redirectTo: APP_SIGN_IN_RETURN, skipBrowserRedirect: true },
+      });
+      if (error || !data?.url) { setError(error?.message ?? 'Google sign-in could not start'); setBusy(null); return; }
+      app.signIn(data.url);
+      setNotice('Finish with Google in your browser. Auralis opens again, signed in.');
+      setBusy(null);
+      return;
+    }
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callback() } });
     if (error) {
       setError(error.message);
