@@ -53,7 +53,7 @@ export function ArtistView({ artist, tracks }: { artist: Artist; tracks: Track[]
         </div>
       </section>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
         <section>
           <h2 className="h-display mb-3 px-1 text-2xl">Popular</h2>
           {tracks.length ? (

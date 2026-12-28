@@ -8,7 +8,7 @@
   --c2: 34, 211, 238;
 }
 
-html, body { background: #04030a; color: #f4f2fb; }
+html, body { background: #04030a; color: #f4f2fb; overflow-x: hidden; overflow-x: clip; }
 body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
 ::selection { background: rgba(168, 85, 247, 0.45); }
 * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.12) transparent; }

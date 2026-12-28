@@ -136,12 +136,12 @@ export function HomeView({ world: initialWorld, africa, playlists }: { world: Tr
       {world.length > 0 && (
         <section className="mt-10">
           <h2 className="h-display mb-3.5 px-1 text-[21px] sm:text-2xl">Top 10 this week</h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {world.slice(0, 10).map((t, i) => {
               const on = p.current?.key === t.key;
               return (
                 <button key={t.key} onClick={() => (on ? p.toggle() : p.playTracks(world, i))}
-                  className={clsx('glass group flex items-center gap-4 rounded-[22px] p-2.5 pr-4 text-left transition hover:bg-white/[0.08]', on && 'ring-1 ring-aura-cyan/50')}>
+                  className={clsx('glass group flex min-w-0 items-center gap-4 rounded-[22px] p-2.5 pr-4 text-left transition hover:bg-white/[0.08]', on && 'ring-1 ring-aura-cyan/50')}>
                   <span className={clsx('w-9 text-center font-display text-[30px] font-bold leading-none', i < 3 ? 'text-aura' : 'text-white/30')}>{i + 1}</span>
                   <Artwork src={t.artwork} seed={t.key} className="h-14 w-14" rounded="rounded-2xl" />
                   <span className="min-w-0 flex-1">

@@ -153,7 +153,7 @@ export function RoomView({ code }: { code: string }) {
         {floats.map((f) => <span key={f.id} className="absolute bottom-28 animate-rise text-4xl" style={{ left: `${f.left}%` }}>{f.emoji}</span>)}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_380px]">
         <section className="glass relative overflow-hidden rounded-[32px] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>

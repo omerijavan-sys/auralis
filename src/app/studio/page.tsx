@@ -78,7 +78,7 @@ function ArtistSetup({ onDone, defaultName, username }: { onDone: () => void; de
     <Card>
       <p className="h-display text-2xl">Make your artist page</p>
       {!username && <p className="mt-2 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">Set a username on Primegram first, so fans can find you and tip you.</p>}
-      <form onSubmit={save} className="mt-5 grid max-w-xl gap-3">
+      <form onSubmit={save} className="mt-5 grid max-w-xl grid-cols-1 gap-3">
         <input className="input" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Artist name" />
         <input className="input" maxLength={80} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City, country (optional)" />
         <textarea className="input min-h-[110px]" maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Tell fans who you are (optional)" />
@@ -115,7 +115,7 @@ function Dashboard({ artistName, username, userId }: { artistName: string; usern
           <p className="text-xs text-soft">Open Prime Pay</p>
         </a>
       </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-[420px_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[420px_1fr]">
         <Uploader onDone={load} />
         <section>
           <div className="flex items-center justify-between px-1">

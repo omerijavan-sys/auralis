@@ -86,7 +86,7 @@ export function SearchView() {
       </div>
 
       {searching ? (
-        <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_340px]">
+        <div className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
           <section>
             <h2 className="h-display mb-2 px-1 text-xl">Songs</h2>
             {tracks === null ? <RowsSkeleton n={8} /> : all.length ? (

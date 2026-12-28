@@ -116,13 +116,13 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="fixed inset-x-2 bottom-[max(8px,env(safe-area-inset-bottom))] z-40 lg:hidden">
         <div className="glass-strong flex items-center justify-around rounded-[26px] px-1 py-1.5">
           {NAV.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className={clsx('flex w-16 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10.5px] font-medium transition', active(href) ? 'text-white' : 'text-muted')}>
+            <Link key={href} href={href} className={clsx('flex min-w-0 max-w-[80px] flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10.5px] font-medium transition', active(href) ? 'text-white' : 'text-muted')}>
               {href === '/aura' ? (
                 <span className={clsx('flex h-6 w-6 items-center justify-center rounded-full', active(href) && 'shadow-[0_0_16px_rgba(168,85,247,.9)]')}><Logo size={22} /></span>
               ) : (
                 <Icon className={clsx('h-[22px] w-[22px]', active(href) && 'drop-shadow-[0_0_8px_rgba(var(--c1),.9)]')} />
               )}
-              {label === 'Your Aura' ? 'Aura' : label}
+              <span className="max-w-full truncate">{label === 'Your Aura' ? 'Aura' : label}</span>
             </Link>
           ))}
         </div>
