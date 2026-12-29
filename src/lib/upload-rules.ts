@@ -1,5 +1,5 @@
-export type UploadKind = 'audio' | 'cover' | 'avatar' | 'banner';
-export const UPLOAD_KINDS: UploadKind[] = ['audio', 'cover', 'avatar', 'banner'];
+export type UploadKind = 'audio' | 'cover' | 'avatar' | 'banner' | 'proof';
+export const UPLOAD_KINDS: UploadKind[] = ['audio', 'cover', 'avatar', 'banner', 'proof'];
 
 export const IMAGE_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif',

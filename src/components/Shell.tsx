@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
-import { Home, Library, LogIn, Mic2, Music2, Search, Sparkles, Users, Wallet } from 'lucide-react';
+import { Home, Library, LogIn, Mic2, Music2, Search, ShieldCheck, Sparkles, Users, Wallet } from 'lucide-react';
 import { Wordmark, Logo } from './Logo';
 import { MiniPlayer, Toast } from './player/MiniPlayer';
 import { AppleBar } from './player/AppleBar';
@@ -73,6 +73,11 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link href="/apple-music" className={clsx('flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium transition', active('/apple-music') ? 'bg-white/[0.09] text-white' : 'text-soft hover:bg-white/[0.05] hover:text-white')}>
               <Music2 className="h-5 w-5 text-rose-400" /> Apple Music
             </Link>
+            {me?.admin && (
+              <Link href="/admin" className={clsx('flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium transition', active('/admin') ? 'bg-white/[0.09] text-white' : 'text-soft hover:bg-white/[0.05] hover:text-white')}>
+                <ShieldCheck className="h-5 w-5 text-aura-gold" /> Admin
+              </Link>
+            )}
             <a href={walletUrl()} onClick={openPrimePay} className="flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium text-soft transition hover:bg-white/[0.05] hover:text-white">
               <Wallet className="h-5 w-5 text-emerald-400" /> Prime Pay
             </a>
@@ -105,6 +110,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink/90 via-ink/60 to-transparent" />
         <Link href="/" className="relative"><Wordmark /></Link>
         <div className="relative flex items-center gap-2">
+          {me?.admin && <Link href="/admin" className="icon-btn" aria-label="Auralis admin"><ShieldCheck className="h-5 w-5 text-aura-gold" /></Link>}
           <Link href="/studio" className="icon-btn" aria-label="Artist Studio"><Mic2 className="h-5 w-5" /></Link>
           {me ? <Link href="/aura" aria-label="Your Aura"><Avatar src={me.avatar} name={me.name} size={32} /></Link> : <Link href="/login" className="glass-pill px-3.5 py-1.5 text-[13px]">Sign in</Link>}
         </div>

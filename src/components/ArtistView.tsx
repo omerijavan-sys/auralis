@@ -27,8 +27,17 @@ export function ArtistView({ artist, tracks }: { artist: Artist; tracks: Track[]
             <Artwork src={artist.avatar} seed={artist.handle} className="relative h-32 w-32 ring-4 ring-white/15 sm:h-40 sm:w-40" rounded="rounded-full" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="eyebrow flex items-center gap-1.5">{artist.verified && <BadgeCheck className="h-4 w-4 text-aura-cyan" />}{artist.source === 'auralis' ? 'Auralis artist' : 'Artist'}</p>
-            <h1 className="h-display mt-2 truncate text-4xl sm:text-6xl">{artist.name}</h1>
+            <p className="eyebrow">{artist.source === 'auralis' ? 'Auralis artist' : 'Artist'}</p>
+            <h1 className="h-display mt-2 flex min-w-0 items-center gap-2 text-4xl sm:gap-3 sm:text-6xl">
+              <span className="truncate">{artist.name}</span>
+              {artist.verified && (
+                <span className="relative inline-flex shrink-0" title="Verified artist">
+                  <span aria-hidden className="absolute inset-0 rounded-full bg-aura-cyan/50 blur-md" />
+                  <BadgeCheck aria-hidden className="relative h-7 w-7 text-aura-cyan sm:h-9 sm:w-9" />
+                  <span className="sr-only">Verified artist</span>
+                </span>
+              )}
+            </h1>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
               <span>{fmtCount(artist.followers)} followers</span>
               {totalPlays > 0 && <span>· {fmtCount(totalPlays)} plays</span>}

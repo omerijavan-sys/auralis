@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
-import { CheckCircle2, Gift, ImagePlus, Loader2, Mic2, Music, Trash2, UploadCloud, Wallet } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, Gift, ImagePlus, Loader2, Mic2, Music, ShieldCheck, Trash2, UploadCloud, Wallet } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { usePlayer } from '@/components/player/PlayerProvider';
 import { Artwork } from '@/components/Artwork';
+import { VerificationPanel } from '@/components/studio/VerificationPanel';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { DEMO, hasSupabase } from '@/lib/env';
 import { listOriginals } from '@/lib/originals';
@@ -20,12 +21,19 @@ const MOODS = ['Upbeat', 'Energizing', 'Romantic', 'Peaceful', 'Melancholy', 'Fi
 export default function StudioPage() {
   const { me, loading, refresh } = useAuth();
   const [ready, setReady] = useState<boolean | null>(null);
+  const [tab, setTab] = useState<'music' | 'verify'>('music');
+  const [banned, setBanned] = useState(false);
 
   useEffect(() => {
     if (DEMO) return setReady(true);
     if (!hasSupabase()) return setReady(false);
     supabaseBrowser().from('auralis_artists').select('user_id', { head: true, count: 'exact' }).then(({ error }) => setReady(!error));
   }, []);
+
+  useEffect(() => {
+    if (DEMO || !me || !hasSupabase()) return setBanned(false);
+    supabaseBrowser().rpc('am_i_banned').then(({ data, error }) => setBanned(!error && data === true));
+  }, [me]);
 
   if (loading || ready === null) return <div className="pt-6"><div className="skeleton h-64 rounded-[32px]" /></div>;
 
@@ -48,9 +56,58 @@ export default function StudioPage() {
         </Card>
       ) : !me.artist ? (
         <ArtistSetup onDone={refresh} defaultName={me.name} username={me.username} />
+      ) : banned ? (
+        <Card>
+          <p className="h-display text-xl">Your account is suspended</p>
+          <p className="mt-1 text-sm text-soft">A Primegram admin has limited this account, so uploads and releases on Auralis are paused. Reply to your ban notice if you think this is a mistake.</p>
+        </Card>
       ) : (
-        <Dashboard artistName={me.artist.stage_name} username={me.artist.username} userId={me.id} />
+        <>
+          <StudioTabs tab={tab} onChange={setTab} verified={Boolean(me.artist.verified)} />
+          {tab === 'music' ? (
+            <Dashboard
+              artistName={me.artist.stage_name}
+              username={me.artist.username}
+              userId={me.id}
+              verified={Boolean(me.artist.verified)}
+              onVerify={() => setTab('verify')}
+            />
+          ) : (
+            <VerificationPanel />
+          )}
+        </>
       )}
+    </div>
+  );
+}
+
+function StudioTabs({ tab, onChange, verified }: { tab: 'music' | 'verify'; onChange: (t: 'music' | 'verify') => void; verified: boolean }) {
+  const items = [
+    { id: 'music' as const, label: 'My music', icon: Music },
+    { id: 'verify' as const, label: 'Verification', icon: verified ? BadgeCheck : ShieldCheck },
+  ];
+  return (
+    <div role="tablist" aria-label="Artist Studio sections" className="mt-6 inline-flex max-w-full gap-1 rounded-full bg-white/[0.05] p-1 ring-1 ring-white/10">
+      {items.map(({ id, label, icon: Icon }) => {
+        const on = tab === id;
+        return (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(id)}
+            className={clsx(
+              'flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition sm:px-5',
+              on ? 'bg-white text-black shadow-[0_6px_20px_-6px_rgba(255,255,255,.45)]' : 'text-soft hover:text-white',
+            )}
+          >
+            <Icon className={clsx('h-4 w-4', id === 'verify' && (verified ? 'text-aura-cyan' : 'text-aura-gold'))} />
+            {label}
+            {id === 'verify' && verified && <span className="sr-only">— verified</span>}
+            {id === 'verify' && !verified && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aura-gold" />}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -89,7 +146,7 @@ function ArtistSetup({ onDone, defaultName, username }: { onDone: () => void; de
   );
 }
 
-function Dashboard({ artistName, username, userId }: { artistName: string; username: string | null; userId: string }) {
+function Dashboard({ artistName, username, userId, verified, onVerify }: { artistName: string; username: string | null; userId: string; verified: boolean; onVerify: () => void }) {
   const p = usePlayer();
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const load = useCallback(() => listOriginals({ artistId: DEMO ? undefined : userId, order: 'new', limit: 100 }).then(setTracks), [userId]);
@@ -105,6 +162,15 @@ function Dashboard({ artistName, username, userId }: { artistName: string; usern
 
   return (
     <>
+      {!verified && (
+        <div className="glass mt-6 flex flex-col gap-3 rounded-[24px] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-2.5 text-sm leading-relaxed text-soft">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-aura-gold" />
+            <span><span className="font-medium text-white">You&apos;re not verified yet.</span> Uploading works as usual — verification adds the blue tick to your artist page and Primegram profile.</span>
+          </p>
+          <button onClick={onVerify} className="btn-aura shrink-0 px-5 py-2.5">Get verified</button>
+        </div>
+      )}
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[{ l: 'Songs', v: tracks?.length ?? 0 }, { l: 'Plays', v: fmtCount(plays) }, { l: 'Likes', v: fmtCount(likes) }].map((x) => (
           <div key={x.l} className="glass rounded-[24px] p-5"><p className="h-display text-3xl">{x.v}</p><p className="text-xs text-soft">{x.l}</p></div>
