@@ -198,7 +198,7 @@ function Uploader({ onDone }: { onDone: () => void }) {
         <label className={clsx('flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[20px] border border-dashed p-3 text-center text-sm', audio ? 'border-aura-cyan/50 bg-aura-cyan/5' : 'border-white/20 bg-white/[0.04] hover:bg-white/[0.07]')}>
           {audio ? <Music className="h-6 w-6 text-aura-cyan" /> : <UploadCloud className="h-6 w-6 text-soft" />}
           <span className="line-clamp-2 break-all text-xs text-soft">{audio ? audio.name : 'MP3, M4A, WAV or FLAC, up to 80 MB'}</span>
-          <input type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0] ?? null; setAudio(f); if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, '').slice(0, 100)); }} />
+          <input type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" className="hidden" onChange={(e) => { const f = e.target.files?.[0] ?? null; setAudio(f); if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, '').slice(0, 100)); }} />
         </label>
       </div>
       <input className="input mt-3" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Song title" />
