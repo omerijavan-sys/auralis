@@ -1,23 +1,29 @@
 'use client';
 import { BASE_PATH } from './env';
-import type { UploadKind } from './upload-rules';
+import { guessContentType, UPLOAD_CACHE_CONTROL, type UploadKind } from './upload-rules';
 
 /** Uploads a file straight to R2 with progress. Returns its public URL. */
 export async function uploadFile(file: File | Blob, kind: UploadKind, onProgress?: (pct: number) => void): Promise<string> {
-  const contentType = file.type || 'application/octet-stream';
+  const contentType = guessContentType(file, kind) || 'application/octet-stream';
   const res = await fetch(`${BASE_PATH}/api/upload`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ kind, contentType, size: file.size }),
   });
   const json = (await res.json().catch(() => ({}))) as { uploadUrl?: string; publicUrl?: string; error?: string };
-  if (!res.ok || !json.uploadUrl || !json.publicUrl) throw new Error(json.error ?? 'Upload failed');
+  if (!res.ok || !json.uploadUrl || !json.publicUrl) throw new Error(json.error ?? 'Could not start the upload');
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', json.uploadUrl!);
+    // Both headers are part of the signature on the presigned URL.
     xhr.setRequestHeader('Content-Type', contentType);
+    xhr.setRequestHeader('Cache-Control', UPLOAD_CACHE_CONTROL);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)));
-    xhr.onerror = () => reject(new Error('Upload failed. Check your connection.'));
+    xhr.onload = () => {
+      if (xhr.status < 300) return resolve();
+      const detail = /<Message>([^<]+)<\/Message>/.exec(xhr.responseText ?? '')?.[1];
+      reject(new Error(detail ? `Storage rejected the upload: ${detail}` : `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error('Upload could not reach storage. Check your connection and try again.'));
     xhr.send(file);
   });
   return json.publicUrl;

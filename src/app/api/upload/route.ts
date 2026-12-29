@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { r2Configured, signUpload } from '@/lib/r2';
+import { r2Configured, r2MissingEnv, signUpload } from '@/lib/r2';
 import { AUDIO_TYPES, IMAGE_TYPES, MAX_AUDIO_BYTES, MAX_IMAGE_BYTES, UPLOAD_KINDS, type UploadKind } from '@/lib/upload-rules';
 
 export const runtime = 'nodejs';
@@ -13,7 +13,10 @@ export async function POST(req: Request) {
   const supabase = supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Sign in first' }, { status: 401 });
-  if (!r2Configured()) return NextResponse.json({ error: 'Media storage is not set up yet' }, { status: 503 });
+  if (!r2Configured()) {
+    console.error('R2 storage is not configured. Missing:', r2MissingEnv().join(', '));
+    return NextResponse.json({ error: 'Media storage is not set up yet' }, { status: 503 });
+  }
 
   // Primegram bans apply here too.
   const admin = supabaseAdmin();
