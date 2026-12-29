@@ -39,8 +39,8 @@ export async function POST(req: Request) {
   if (!Number.isFinite(size) || size <= 0) return NextResponse.json({ error: 'Empty file' }, { status: 400 });
   if (size > (kind === 'audio' ? MAX_AUDIO_BYTES : MAX_IMAGE_BYTES)) return NextResponse.json({ error: 'File too large' }, { status: 413 });
 
-  // Only artists upload songs.
-  if (kind === 'audio') {
+  // Only artists upload songs and verification screenshots.
+  if (kind === 'audio' || kind === 'proof') {
     const { data: artist } = await supabase.from('auralis_artists').select('user_id').eq('user_id', user.id).maybeSingle();
     if (!artist) return NextResponse.json({ error: 'Make your artist profile first' }, { status: 403 });
   }

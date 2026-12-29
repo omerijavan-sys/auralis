@@ -19,6 +19,12 @@ and listening together live. Dark liquid-glass design.
   signed in, it's backed up to `auralis_libraries`.
 - **Artist Studio**: Primegram account becomes an artist page, uploads songs and covers straight to R2,
   sees plays and likes. Every Original, artist page and the player has a Prime Pay **Tip** button.
+  A **Verification** tab lets the artist send links and screenshots to the admins; unverified artists
+  can still upload, verification is what earns the blue tick.
+- **Auralis Admin** (`/admin`, visible to Primegram admins and moderators): review verification
+  requests (approve grants the blue tick on Auralis and the Primegram profile, decline sends a note),
+  give or remove blue ticks, hide / remove / restore songs, search any Primegram account to ban or
+  unban it, see active bans and the admin activity log.
 
 ## Music sources and rights
 
@@ -33,6 +39,18 @@ and listening together live. Dark liquid-glass design.
 Primegram's Supabase. Tested on Postgres 16 with a Primegram stand-in: uploads must be the artist's own
 files, plays count once per listener per 10 minutes (signed-out plays capped), likes are one per
 listener, artists can't change counts or badges, banned accounts can't act.
+
+`supabase/migrations/20261229120000_auralis_verification_admin.sql` adds `auralis_verification_requests`
+(one pending request per artist, max 5 links, max 3 own screenshots, 3 requests a day) and
+`auralis_admin_log`, plus staff RPCs: `auralis_admin_me`, `auralis_admin_overview`,
+`auralis_admin_review_verification`, `auralis_admin_set_tick`, `auralis_admin_ban`,
+`auralis_admin_unban`, `auralis_admin_set_track_status`, `auralis_admin_find_users`,
+`auralis_admin_list_bans` and the artist RPC `auralis_request_verification`. Every admin RPC checks
+the caller's Primegram staff role itself (`has_role(uid, 'admin')` or `is_minor_admin(uid)`); the
+browser role flag only decides what UI to show. Staff may not ban staff, blue ticks go through
+Primegram's `admin_set_blue_tick`, bans are written to Primegram's `user_bans` (and hide the artist's
+live songs), and artists can only read their own requests. Safe to run twice. Run it in Supabase's
+SQL editor on the Primegram project; the admin panel shows a notice until it is applied.
 
 ## Run
 
