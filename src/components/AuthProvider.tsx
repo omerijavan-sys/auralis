@@ -10,7 +10,7 @@ export interface Me {
   username: string | null;
   name: string;
   avatar: string | null;
-  artist: { stage_name: string; username: string | null } | null;
+  artist: { stage_name: string; username: string | null; verified: boolean } | null;
 }
 
 interface AuthState {
@@ -23,7 +23,7 @@ interface AuthState {
 const Ctx = createContext<AuthState>({ me: null, loading: true, refresh: async () => undefined, signOut: async () => undefined });
 export const useAuth = () => useContext(Ctx);
 
-const DEMO_ME: Me = { id: 'demo', email: null, username: 'javaprime', name: 'Java Prime', avatar: null, artist: { stage_name: 'MR. AURA', username: 'javaprime' } };
+const DEMO_ME: Me = { id: 'demo', email: null, username: 'javaprime', name: 'Java Prime', avatar: null, artist: { stage_name: 'MR. AURA', username: 'javaprime', verified: true } };
 
 /** Primegram account: the same sign-in as Primegram X, XORA and PIXEL. */
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const [{ data: p }, { data: a }] = await Promise.all([
       sb.from('profiles').select('username, display_name, avatar_url').eq('user_id', user.id).maybeSingle(),
-      sb.from('auralis_artists').select('stage_name, username').eq('user_id', user.id).maybeSingle(),
+      sb.from('auralis_artists').select('stage_name, username, verified').eq('user_id', user.id).maybeSingle(),
     ]);
     setMe({
       id: user.id,

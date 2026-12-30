@@ -2,17 +2,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
-import { CheckCircle2, Gift, ImagePlus, Loader2, Mic2, Music, Trash2, UploadCloud, Wallet } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, Gift, ImagePlus, Loader2, Mic2, Music, Trash2, UploadCloud, Wallet } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { usePlayer } from '@/components/player/PlayerProvider';
 import { Artwork } from '@/components/Artwork';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { DEMO, hasSupabase } from '@/lib/env';
-import { listOriginals } from '@/lib/originals';
+import { Verification } from './Verification';
 import { audioDuration, squareCover, uploadFile } from '@/lib/upload';
 import { GENRES } from '@/lib/vibes';
 import { fmtCount, fmtTime } from '@/lib/format';
 import { openPrimePay, walletUrl } from '@/lib/primepay';
+import { listOriginals, mapOriginal, type OriginalRow } from '@/lib/originals';
 import type { Track } from '@/lib/types';
 
 const MOODS = ['Upbeat', 'Energizing', 'Romantic', 'Peaceful', 'Melancholy', 'Fiery', 'Cool', 'Sensual', 'Empowering', 'Easygoing'];
@@ -49,7 +50,7 @@ export default function StudioPage() {
       ) : !me.artist ? (
         <ArtistSetup onDone={refresh} defaultName={me.name} username={me.username} />
       ) : (
-        <Dashboard artistName={me.artist.stage_name} username={me.artist.username} userId={me.id} />
+        <Studio artistName={me.artist.stage_name} username={me.artist.username} userId={me.id} verified={me.artist.verified} onChange={refresh} />
       )}
     </div>
   );
@@ -89,10 +90,57 @@ function ArtistSetup({ onDone, defaultName, username }: { onDone: () => void; de
   );
 }
 
-function Dashboard({ artistName, username, userId }: { artistName: string; username: string | null; userId: string }) {
+type OwnTrack = Track & { status: string; note: string | null };
+
+const STATUS: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'Waiting for review', cls: 'bg-amber-400/15 text-amber-200' },
+  live: { label: 'Live', cls: 'bg-emerald-500/15 text-emerald-300' },
+  rejected: { label: 'Not approved', cls: 'bg-red-500/15 text-red-300' },
+  hidden: { label: 'Hidden by admin', cls: 'bg-red-500/15 text-red-300' },
+};
+
+/** The artist's own songs in every state (the public lists only carry live ones). */
+async function ownTracks(userId: string): Promise<OwnTrack[]> {
+  if (DEMO) return (await listOriginals()).map((t) => ({ ...t, status: 'live', note: null }));
+  const { data, error } = await supabaseBrowser()
+    .from('auralis_tracks')
+    .select('id, artist_id, title, genre, mood, audio_url, cover_url, duration_s, play_count, like_count, created_at, status, review_note')
+    .eq('artist_id', userId).neq('status', 'removed').order('created_at', { ascending: false }).limit(100);
+  if (error) return [];
+  return data.map((r) => ({ ...mapOriginal(r as unknown as OriginalRow), status: r.status as string, note: r.review_note as string | null }));
+}
+
+function Studio(props: { artistName: string; username: string | null; userId: string; verified: boolean; onChange: () => void }) {
+  const [tab, setTab] = useState<'songs' | 'verify'>('songs');
+  const [suspended, setSuspended] = useState<string | null>(null);
+  useEffect(() => {
+    if (DEMO) return;
+    supabaseBrowser().from('auralis_suspensions').select('reason').eq('user_id', props.userId).maybeSingle()
+      .then(({ data }) => setSuspended(data?.reason ?? null));
+  }, [props.userId]);
+
+  if (suspended) {
+    return <Card><p className="h-display text-xl text-red-300">Your artist account is suspended</p><p className="mt-1 text-sm text-soft">Reason: {suspended}</p></Card>;
+  }
+  return (
+    <>
+      <div className="glass mt-6 flex gap-1 rounded-full p-1">
+        {([['songs', 'My songs'], ['verify', props.verified ? 'Verified' : 'Get verified']] as const).map(([id, label]) => (
+          <button key={id} onClick={() => setTab(id)}
+            className={clsx('flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold transition', tab === id ? 'bg-white/[0.12] text-white' : 'text-soft hover:text-white')}>
+            {id === 'verify' && <BadgeCheck className="h-4 w-4 text-aura-cyan" />}{label}
+          </button>
+        ))}
+      </div>
+      {tab === 'songs' ? <Dashboard {...props} /> : <Verification userId={props.userId} verified={props.verified} onChange={props.onChange} />}
+    </>
+  );
+}
+
+function Dashboard({ artistName, username, userId, verified }: { artistName: string; username: string | null; userId: string; verified: boolean }) {
   const p = usePlayer();
-  const [tracks, setTracks] = useState<Track[] | null>(null);
-  const load = useCallback(() => listOriginals({ artistId: DEMO ? undefined : userId, order: 'new', limit: 100 }).then(setTracks), [userId]);
+  const [tracks, setTracks] = useState<OwnTrack[] | null>(null);
+  const load = useCallback(() => ownTracks(userId).then(setTracks), [userId]);
   useEffect(() => { load(); }, [load]);
   const plays = (tracks ?? []).reduce((n, t) => n + (t.plays ?? 0), 0);
   const likes = (tracks ?? []).reduce((n, t) => n + (t.likes ?? 0), 0);
@@ -116,7 +164,7 @@ function Dashboard({ artistName, username, userId }: { artistName: string; usern
         </a>
       </div>
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[420px_1fr]">
-        <Uploader onDone={load} />
+        <Uploader onDone={load} verified={verified} />
         <section>
           <div className="flex items-center justify-between px-1">
             <h2 className="h-display text-2xl">{artistName}&apos;s songs</h2>
@@ -131,6 +179,8 @@ function Dashboard({ artistName, username, userId }: { artistName: string; usern
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{t.title}</p>
                   <p className="text-xs text-soft">{fmtCount(t.plays)} plays · {fmtCount(t.likes)} likes · {fmtTime(t.duration)}</p>
+                  <span className={clsx('mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold', STATUS[t.status]?.cls)}>{STATUS[t.status]?.label ?? t.status}</span>
+                  {t.note && t.status !== 'live' && <p className="mt-0.5 text-xs text-red-300">{t.note}</p>}
                 </div>
                 <button className="icon-btn h-9 w-9 hover:text-red-300" onClick={() => remove(t)} aria-label="Take down"><Trash2 className="h-4 w-4" /></button>
               </div>
@@ -143,7 +193,7 @@ function Dashboard({ artistName, username, userId }: { artistName: string; usern
   );
 }
 
-function Uploader({ onDone }: { onDone: () => void }) {
+function Uploader({ onDone, verified }: { onDone: () => void; verified: boolean }) {
   const [audio, setAudio] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
@@ -211,9 +261,9 @@ function Uploader({ onDone }: { onDone: () => void }) {
         I made this song or have the rights to release it, and it has no samples I&apos;m not allowed to use.
       </label>
       {err && <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{err}</p>}
-      {ok && <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4" /> Released. It&apos;s live on Auralis.</p>}
+      {ok && <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4" /> {verified ? 'Released. It\u2019s live on Auralis.' : 'Sent. It goes live once an admin approves it.'}</p>}
       <button disabled={!audio || !title.trim() || !rights || progress !== null} className="btn-aura mt-4 w-full py-3">
-        {progress !== null ? <><Loader2 className="h-4 w-4 animate-spin" /> Uploading {progress}%</> : <><UploadCloud className="h-4 w-4" /> Release</>}
+        {progress !== null ? <><Loader2 className="h-4 w-4 animate-spin" /> Uploading {progress}%</> : <><UploadCloud className="h-4 w-4" /> {verified ? 'Release' : 'Send for review'}</>}
       </button>
     </form>
   );

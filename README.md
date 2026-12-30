@@ -17,6 +17,8 @@ and listening together live. Dark liquid-glass design.
   story-size share card.
 - **Library**: liked songs, playlists, followed artists, history. Works signed out (on the device);
   signed in, it's backed up to `auralis_libraries`.
+- **Verification and review**: artists apply under Studio → Get verified. Verified artists (blue tick) release at once;
+  everyone else's songs wait for an admin. Admins review, suspend and remove from Aurora Admin → Auralis.
 - **Artist Studio**: Primegram account becomes an artist page, uploads songs and covers straight to R2,
   sees plays and likes. Every Original, artist page and the player has a Prime Pay **Tip** button.
 
