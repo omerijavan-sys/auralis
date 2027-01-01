@@ -6,6 +6,7 @@ import { recordListen } from '@/lib/library';
 import { artworkColors, seedColor } from '@/lib/color';
 import { androidPlayer } from '@/lib/android';
 import { logOriginalPlay } from '@/lib/originals';
+import { downloadedRow } from '@/lib/downloads';
 
 export type Repeat = 'off' | 'all' | 'one';
 export type FxPreset = 'flat' | 'bass' | 'vocal' | 'night' | 'club' | 'acoustic';
@@ -49,6 +50,7 @@ interface PlayerState {
   sleepAt: number | null;
   view: 'none' | 'now' | 'queue' | 'fx';
   toast: string | null;
+  panel: null | 'artist' | 'lyrics'; // the drawer on the right
 }
 
 interface PlayerApi extends PlayerState {
@@ -72,6 +74,10 @@ interface PlayerApi extends PlayerState {
   setSleep: (minutes: number | null) => void;
   setView: (v: PlayerState['view']) => void;
   notify: (msg: string) => void;
+  setPanel: (v: PlayerState['panel']) => void;
+  extendQueue: (tracks: Track[]) => void;
+  endVibe: () => void; // the DJ or a radio stops: what is queued still plays
+  duck: (on: boolean) => void; // quieter while the DJ talks
   getAnalyser: () => AnalyserNode | null;
   getTime: () => number;
   /** For Listen Together: load a track at a position without touching the queue rules. */
@@ -94,7 +100,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
     queue: seed ?? [], index: seed?.length ? 0 : -1, current: seed?.[0] ?? null, playing: false, buffering: false, position: 0, duration: 0, volume: 0.9,
     shuffle: false, repeat: 'off', vibe: null, autoplay: true, colors: [[139, 92, 246], [34, 211, 238]],
     fx: { preset: 'flat', bass: 0, mid: 0, treble: 0, orbit: false, wide: false }, fxReady: false, sleepAt: null,
-    view: seedView, toast: null,
+    view: seedView, toast: null, panel: null,
   }));
   const sRef = useRef(s);
   sRef.current = s;
@@ -226,7 +232,14 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
 
   /* ----------------------------- loading ----------------------------- */
 
+  const offlineUrl = useRef('');
   const resolveSrc = useCallback(async (t: Track) => {
+    const saved = await downloadedRow(t.key);
+    if (saved) {
+      if (offlineUrl.current) URL.revokeObjectURL(offlineUrl.current);
+      offlineUrl.current = URL.createObjectURL(saved.blob);
+      return offlineUrl.current;
+    }
     if (t.streamUrl) return t.streamUrl;
     return streamUrl(t.id);
   }, []);
@@ -296,7 +309,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
   const refill = useCallback(async () => {
     const st = sRef.current;
     if (refilling.current) return;
-    if (!st.vibe && !st.autoplay) return;
+    if (st.vibe?.id === 'dj' || (!st.vibe && !st.autoplay)) return; // the DJ fills its own queue
     refilling.current = true;
     try {
       const seen = new Set(st.queue.map((q) => q.key));
@@ -655,6 +668,12 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
     cycleRepeat: () => set((x) => ({ repeat: x.repeat === 'off' ? 'all' : x.repeat === 'all' ? 'one' : 'off' })),
     setAutoplay: (b) => set({ autoplay: b }),
     setFx, setSleep, setView: (view) => set({ view }), notify,
+    setPanel: (panel) => set({ panel }),
+    extendQueue: (more) => set((x) => ({ queue: [...x.queue, ...more] })),
+    endVibe: () => set({ vibe: null }),
+    duck: (on) => {
+      for (const el of [fxEl.current, plainEl.current]) if (el) el.volume = sRef.current.volume * (on ? 0.25 : 1);
+    },
     getAnalyser: () => (sRef.current.fxReady ? graph.current?.analyser ?? null : null),
     getTime: () => active.current?.currentTime ?? 0,
     syncTo,

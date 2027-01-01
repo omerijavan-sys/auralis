@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BadgeCheck, ChevronDown, Gift, Heart, ListMusic, Moon, Radio, Share2, SlidersHorizontal, Users } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, ChevronDown, Download, Gift, Heart, ListMusic, Loader2, MicVocal, Moon, Radio, Share2, SlidersHorizontal, UserRound, Users } from 'lucide-react';
 import { usePlayer } from './PlayerProvider';
 import { AuraOrb } from './AuraOrb';
 import { Progress } from './Progress';
@@ -15,6 +15,7 @@ import { Artwork } from '../Artwork';
 import { isLiked, toggleLike, useLibrary } from '@/lib/library';
 import { openPrimePay, tipUrl } from '@/lib/primepay';
 import { artistHref } from '@/lib/links';
+import { download, removeDownload, useDownloads } from '@/lib/downloads';
 import { newRoomCode } from '@/lib/rooms';
 
 /** Full-screen player: the cover inside a living aura, everything one tap away. */
@@ -27,7 +28,7 @@ export function NowPlaying() {
 function useOrbSize() {
   const [size, setSize] = useState(340);
   useEffect(() => {
-    const f = () => setSize(Math.max(260, Math.min(520, Math.min(window.innerWidth - 24, window.innerHeight * 0.52))));
+    const f = () => setSize(Math.max(260, Math.min(520, Math.min(window.innerWidth - 24, window.innerHeight * 0.42))));
     f();
     window.addEventListener('resize', f);
     return () => window.removeEventListener('resize', f);
@@ -42,6 +43,9 @@ export function NowPlayingSheet({ preview = false }: { preview?: boolean }) {
   const t = p.current!;
   const liked = isLiked(lib, t.key);
   const orb = useOrbSize();
+  const dl = useDownloads();
+  const saved = dl.items.some((d) => d.key === t.key);
+  const saving = dl.busy[t.key];
   const [sleepOpen, setSleepOpen] = useState(false);
   const side = p.view === 'queue' || p.view === 'fx' ? p.view : null;
 
@@ -58,6 +62,11 @@ export function NowPlayingSheet({ preview = false }: { preview?: boolean }) {
       else { await navigator.clipboard.writeText(url); p.notify('Link copied'); }
     } catch { /* cancelled */ }
   }
+
+  const toggleDownload = () => {
+    if (saved) removeDownload(t.key).then(() => p.notify('Download removed'));
+    else download(t).then(() => p.notify('Downloaded. It plays without internet.'), (e: Error) => p.notify(e.message));
+  };
 
   const tool = 'flex flex-col items-center gap-1.5 text-[11px] font-medium text-soft transition hover:text-white';
   const toolIcon = 'glass flex h-12 w-12 items-center justify-center rounded-2xl';
@@ -130,7 +139,19 @@ export function NowPlayingSheet({ preview = false }: { preview?: boolean }) {
               <div className="mt-5"><Progress /></div>
               <div className="mt-3"><TransportRow size={70} /></div>
 
-              <div className="mt-7 grid grid-cols-5 gap-2">
+              <div className="mt-7 grid grid-cols-4 gap-x-2 gap-y-4">
+                <button className={tool} onClick={toggleDownload} disabled={saving !== undefined}>
+                  <span className={clsx(toolIcon, saved ? 'text-aura-cyan' : 'text-white')}>
+                    {saving !== undefined ? <Loader2 className="h-5 w-5 animate-spin" /> : saved ? <CheckCircle2 className="h-5 w-5" /> : <Download className="h-5 w-5" />}
+                  </span>
+                  {saving !== undefined ? (saving > 0 ? `${Math.round(saving * 100)}%` : 'Saving') : saved ? 'Saved' : 'Download'}
+                </button>
+                <button className={tool} onClick={() => p.setPanel('lyrics')}>
+                  <span className={clsx(toolIcon, 'text-white')}><MicVocal className="h-5 w-5" /></span>Lyrics
+                </button>
+                <button className={tool} onClick={() => p.setPanel('artist')}>
+                  <span className={clsx(toolIcon, 'text-white')}><UserRound className="h-5 w-5" /></span>Artist
+                </button>
                 <button className={tool} onClick={() => p.setView('fx')}>
                   <span className={clsx(toolIcon, p.fx.preset !== 'flat' || p.fx.orbit ? 'text-aura-cyan' : 'text-white')}><SlidersHorizontal className="h-5 w-5" /></span>Aura FX
                 </button>

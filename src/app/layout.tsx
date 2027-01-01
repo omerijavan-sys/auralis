@@ -5,6 +5,8 @@ import { PlayerProvider } from '@/components/player/PlayerProvider';
 import { AuthProvider } from '@/components/AuthProvider';
 import { AuroraBackdrop } from '@/components/AuroraBackdrop';
 import { Shell } from '@/components/Shell';
+import { DjProvider } from '@/components/dj/DjProvider';
+import { OfflineReady } from '@/components/OfflineReady';
 import { BASE_PATH, DEMO } from '@/lib/env';
 import { demoTracks } from '@/lib/demo';
 
@@ -33,7 +35,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <PlayerProvider seed={DEMO ? demoTracks(12, 'now') : undefined}>
             <AuroraBackdrop />
-            <Shell>{children}</Shell>
+            <DjProvider>
+              <Shell>{children}</Shell>
+            </DjProvider>
+            <OfflineReady />
           </PlayerProvider>
         </AuthProvider>
       </body>

@@ -3,8 +3,10 @@ import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
-import { Home, Library, LogIn, Mic2, Music2, Search, Sparkles, Users, Wallet } from 'lucide-react';
+import { Disc3, Home, Library, LogIn, Mic2, Music2, Search, Sparkles, Users, Wallet } from 'lucide-react';
 import { Wordmark, Logo } from './Logo';
+import { TopBar } from './TopBar';
+import { ArtistDrawer } from './ArtistDrawer';
 import { MiniPlayer, Toast } from './player/MiniPlayer';
 import { AppleBar } from './player/AppleBar';
 import { NowPlaying } from './player/NowPlaying';
@@ -67,6 +69,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Icon className="h-5 w-5" /> {label}
               </Link>
             ))}
+            <Link href="/dj" className={clsx('flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium transition', active('/dj') ? 'bg-white/[0.09] text-white' : 'text-soft hover:bg-white/[0.05] hover:text-white')}>
+              <Disc3 className="h-5 w-5 text-aura-cyan" /> Aurora AI DJ
+            </Link>
             <Link href="/studio" className={clsx('flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium transition', active('/studio') ? 'bg-white/[0.09] text-white' : 'text-soft hover:bg-white/[0.05] hover:text-white')}>
               <Mic2 className="h-5 w-5" /> Artist Studio
             </Link>
@@ -100,17 +105,9 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))] lg:hidden">
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink/90 via-ink/60 to-transparent" />
-        <Link href="/" className="relative"><Wordmark /></Link>
-        <div className="relative flex items-center gap-2">
-          <Link href="/studio" className="icon-btn" aria-label="Artist Studio"><Mic2 className="h-5 w-5" /></Link>
-          {me ? <Link href="/aura" aria-label="Your Aura"><Avatar src={me.avatar} name={me.name} size={32} /></Link> : <Link href="/login" className="glass-pill px-3.5 py-1.5 text-[13px]">Sign in</Link>}
-        </div>
-      </header>
+      <TopBar />
 
-      <main className="mx-auto max-w-[1400px] px-4 pb-44 lg:pl-[276px] lg:pr-6 lg:pt-6">{children}</main>
+      <main className="mx-auto max-w-[1400px] px-4 pb-44 pt-[calc(64px+env(safe-area-inset-top))] lg:pl-[276px] lg:pr-6">{children}</main>
 
       {/* Mobile tab bar */}
       <nav className="fixed inset-x-2 bottom-[max(8px,env(safe-area-inset-bottom))] z-40 lg:hidden">
@@ -131,6 +128,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <AppleBar />
       <MiniPlayer />
       <NowPlaying />
+      <ArtistDrawer />
       <Toast />
     </div>
   );

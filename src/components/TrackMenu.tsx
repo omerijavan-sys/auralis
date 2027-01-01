@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, Gift, Heart, ListEnd, ListPlus, MoreHorizontal, Plus, Share2, SkipForward, UserRound } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Gift, Heart, ListEnd, ListPlus, MoreHorizontal, Plus, Share2, SkipForward, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import type { Track } from '@/lib/types';
 import { usePlayer } from './player/PlayerProvider';
@@ -10,6 +10,7 @@ import { addToPlaylist, createPlaylist, isLiked, toggleLike, useLibrary } from '
 import { openPrimePay, tipUrl } from '@/lib/primepay';
 import { appleSearchUrl, spotifySearchUrl } from '@/lib/applemusic';
 import { artistHref } from '@/lib/links';
+import { download, removeDownload, useDownloads } from '@/lib/downloads';
 
 export function TrackMenu({ track, className }: { track: Track; className?: string }) {
   const [open, setOpen] = useState(false);
@@ -18,6 +19,8 @@ export function TrackMenu({ track, className }: { track: Track; className?: stri
   const p = usePlayer();
   const lib = useLibrary();
   const liked = isLiked(lib, track.key);
+  const dl = useDownloads();
+  const saved = dl.items.some((d) => d.key === track.key);
 
   useEffect(() => {
     if (!open) return;
@@ -66,6 +69,13 @@ export function TrackMenu({ track, className }: { track: Track; className?: stri
                 </button>
                 <button className={item} onClick={() => { p.playNext(track); done(); }}><SkipForward className="h-4 w-4" /> Play next</button>
                 <button className={item} onClick={() => { p.addToQueue(track); done(); }}><ListEnd className="h-4 w-4" /> Add to queue</button>
+                <button className={item} onClick={() => {
+                  if (saved) removeDownload(track.key).then(() => p.notify('Download removed'));
+                  else { p.notify('Downloading…'); download(track).then(() => p.notify(`Downloaded ${track.title}`), (e: Error) => p.notify(e.message)); }
+                  done();
+                }}>
+                  {saved ? <CheckCircle2 className="h-4 w-4 text-aura-cyan" /> : <Download className="h-4 w-4" />} {saved ? 'Remove download' : 'Download'}
+                </button>
                 <button className={item} onClick={() => setPick(true)}><ListPlus className="h-4 w-4" /> Add to playlist</button>
                 <Link className={item} href={artistHref(track)} onClick={done}><UserRound className="h-4 w-4" /> Go to artist</Link>
                 {track.tipUsername && (

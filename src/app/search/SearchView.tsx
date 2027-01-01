@@ -72,7 +72,7 @@ export function SearchView() {
 
   return (
     <div className="pt-2 lg:pt-0">
-      <div className="sticky top-[60px] z-20 -mx-4 px-4 pb-3 pt-1 lg:static lg:mx-0 lg:px-0">
+      <div className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 -mx-4 px-4 pb-3 pt-1 lg:static lg:mx-0 lg:px-0">
         <div className="glass-strong flex items-center gap-3 rounded-[22px] px-4 py-3.5">
           <Search className="h-5 w-5 text-soft" />
           <input ref={inputRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Songs, artists, vibes…"
