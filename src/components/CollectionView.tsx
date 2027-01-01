@@ -6,9 +6,9 @@ import { usePlayer } from './player/PlayerProvider';
 import { Artwork } from './Artwork';
 import { TrackRow } from './Tracks';
 
-export function CollectionView({ kicker, title, by, artwork, seed, description, tracks, actions, cover, playlistId }: {
+export function CollectionView({ kicker, title, by, artwork, seed, description, tracks, actions, cover, playlistId, banner }: {
   kicker: string; title: string; by?: string; artwork?: string | null; seed: string; description?: string | null; tracks: Track[];
-  actions?: React.ReactNode; cover?: React.ReactNode; playlistId?: string;
+  actions?: React.ReactNode; cover?: React.ReactNode; playlistId?: string; banner?: string;
 }) {
   const p = usePlayer();
   const total = tracks.reduce((n, t) => n + t.duration, 0);
@@ -16,6 +16,12 @@ export function CollectionView({ kicker, title, by, artwork, seed, description, 
     <div className="pt-2 lg:pt-0">
       <section className="glass relative overflow-hidden rounded-[32px] p-6 sm:p-9">
         <div aria-hidden className="absolute -left-20 -top-20 h-80 w-80 rounded-full opacity-60 blur-[90px]" style={{ background: 'radial-gradient(circle, rgba(var(--c1),.9), transparent 70%)' }} />
+        {banner && (
+          <>
+            <img src={banner} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/25" />
+          </>
+        )}
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end">
           {cover ?? <Artwork src={artwork} seed={seed} className="h-44 w-44 shadow-[0_24px_60px_-10px_rgba(0,0,0,.8)] sm:h-56 sm:w-56" rounded="rounded-[26px]" />}
           <div className="min-w-0">

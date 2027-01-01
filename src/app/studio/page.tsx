@@ -90,6 +90,60 @@ function ArtistSetup({ onDone, defaultName, username }: { onDone: () => void; de
   );
 }
 
+function EditProfile({ userId, verified, onChange }: { userId: string; verified: boolean; onChange: () => void }) {
+  const p = usePlayer();
+  const [form, setForm] = useState<{ name: string; bio: string; location: string } | null>(null);
+  const [was, setWas] = useState('');
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (DEMO) { setForm({ name: 'Demo artist', bio: '', location: '' }); return; }
+    supabaseBrowser().from('auralis_artists').select('stage_name, bio, location').eq('user_id', userId).maybeSingle().then(({ data }) => {
+      setForm({ name: data?.stage_name ?? '', bio: data?.bio ?? '', location: data?.location ?? '' });
+      setWas(data?.stage_name ?? '');
+    });
+  }, [userId]);
+
+  if (!form) return <Card><p className="text-soft">Loading…</p></Card>;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const name = form!.name.trim();
+    if (verified && name !== was && !confirm('Changing your name removes the blue tick until an admin checks the new name. Continue?')) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const avatar = photo ? await uploadFile(await squareCover(photo), 'cover') : null;
+      const { error } = await supabaseBrowser().rpc('auralis_update_profile', { _stage_name: name, _bio: form!.bio, _location: form!.location, _avatar_url: avatar });
+      if (error) throw error;
+      setWas(name);
+      setPhoto(null);
+      p.notify('Profile saved');
+      onChange();
+    } catch (x) {
+      setErr((x as { message?: string }).message ?? 'Could not save');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <p className="h-display text-2xl">Your artist profile</p>
+      <form onSubmit={save} className="mt-5 grid max-w-xl grid-cols-1 gap-3">
+        <label className="text-sm text-soft">Artist name<input className="input mt-1" required maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        <label className="text-sm text-soft">City, country<input className="input mt-1" maxLength={80} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label>
+        <label className="text-sm text-soft">About you<textarea className="input mt-1 min-h-[110px]" maxLength={1000} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
+        <label className="text-sm text-soft">New profile photo (optional)<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block text-sm" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} /></label>
+        {err && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{err}</p>}
+        <button disabled={busy || !form.name.trim()} className="btn-aura w-fit px-6 py-3">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Save</button>
+      </form>
+    </Card>
+  );
+}
+
 type OwnTrack = Track & { status: string; note: string | null };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -111,7 +165,7 @@ async function ownTracks(userId: string): Promise<OwnTrack[]> {
 }
 
 function Studio(props: { artistName: string; username: string | null; userId: string; verified: boolean; onChange: () => void }) {
-  const [tab, setTab] = useState<'songs' | 'verify'>('songs');
+  const [tab, setTab] = useState<'songs' | 'profile' | 'verify'>('songs');
   const [suspended, setSuspended] = useState<string | null>(null);
   useEffect(() => {
     if (DEMO) return;
@@ -125,14 +179,14 @@ function Studio(props: { artistName: string; username: string | null; userId: st
   return (
     <>
       <div className="glass mt-6 flex gap-1 rounded-full p-1">
-        {([['songs', 'My songs'], ['verify', props.verified ? 'Verified' : 'Get verified']] as const).map(([id, label]) => (
+        {([['songs', 'My songs'], ['profile', 'Edit profile'], ['verify', props.verified ? 'Verified' : 'Get verified']] as const).map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)}
             className={clsx('flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold transition', tab === id ? 'bg-white/[0.12] text-white' : 'text-soft hover:text-white')}>
             {id === 'verify' && <BadgeCheck className="h-4 w-4 text-aura-cyan" />}{label}
           </button>
         ))}
       </div>
-      {tab === 'songs' ? <Dashboard {...props} /> : <Verification userId={props.userId} verified={props.verified} onChange={props.onChange} />}
+      {tab === 'songs' ? <Dashboard {...props} /> : tab === 'profile' ? <EditProfile userId={props.userId} verified={props.verified} onChange={props.onChange} /> : <Verification userId={props.userId} verified={props.verified} onChange={props.onChange} />}
     </>
   );
 }

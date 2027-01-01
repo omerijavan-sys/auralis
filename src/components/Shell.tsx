@@ -7,6 +7,7 @@ import { Disc3, Home, Library, LogIn, Mic2, Music2, Search, Sparkles, Users, Wal
 import { Wordmark, Logo } from './Logo';
 import { TopBar } from './TopBar';
 import { ArtistDrawer } from './ArtistDrawer';
+import { AutoDownload } from './Downloads';
 import { MiniPlayer, Toast } from './player/MiniPlayer';
 import { AppleBar } from './player/AppleBar';
 import { NowPlaying } from './player/NowPlaying';
@@ -130,6 +131,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <NowPlaying />
       <ArtistDrawer />
       <Toast />
+      <AutoDownload />
     </div>
   );
 }

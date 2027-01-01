@@ -62,10 +62,12 @@ export async function listOriginals(opts: { order?: 'new' | 'hot'; limit?: numbe
 export async function searchOriginals(query: string): Promise<Track[]> {
   if (DEMO) return demoOriginals().slice(0, 4);
   if (!hasSupabase() || !query.trim()) return [];
-  const { data, error } = await supabaseBrowser()
-    .from('auralis_tracks').select(SELECT).eq('status', 'live')
-    .ilike('title', `%${query.replace(/[%_]/g, '')}%`).limit(10);
-  return error ? [] : (data as unknown as OriginalRow[]).map(mapOriginal);
+  const like = `%${query.replace(/[%_]/g, '')}%`;
+  const live = () => supabaseBrowser().from('auralis_tracks').select(SELECT).eq('status', 'live');
+  // by song title, and by the artist's name
+  const [a, b] = await Promise.all([live().ilike('title', like).limit(10), live().ilike('artist.stage_name', like).limit(10)]);
+  const rows = [...((a.data ?? []) as unknown as OriginalRow[]), ...((b.data ?? []) as unknown as OriginalRow[])];
+  return [...new Map(rows.map((r) => [r.id, r])).values()].map(mapOriginal);
 }
 
 export interface OriginalArtist extends Artist {

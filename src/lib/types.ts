@@ -13,6 +13,7 @@ export interface Track {
   artworkLarge?: string | null;
   duration: number; // seconds
   genre?: string | null;
+  tags?: string | null;
   mood?: string | null;
   plays?: number;
   likes?: number;
@@ -54,5 +55,6 @@ export interface Vibe {
   tagline: string;
   gradient: string; // tailwind gradient classes
   glow: string; // rgb for glows
+  style?: string; // see match.ts
   search: { query?: string; genre?: string; mood?: string };
 }

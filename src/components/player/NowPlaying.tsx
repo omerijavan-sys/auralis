@@ -12,6 +12,7 @@ import { TransportRow } from './Controls';
 import { FxPanel } from './FxPanel';
 import { QueuePanel } from './QueuePanel';
 import { Artwork } from '../Artwork';
+import { TrackMenu } from '../TrackMenu';
 import { isLiked, toggleLike, useLibrary } from '@/lib/library';
 import { openPrimePay, tipUrl } from '@/lib/primepay';
 import { artistHref } from '@/lib/links';
@@ -95,9 +96,12 @@ export function NowPlayingSheet({ preview = false }: { preview?: boolean }) {
             {p.vibe?.label ?? (t.source === 'auralis' ? 'Auralis Originals' : 'From Audius')}
           </p>
         </div>
-        <button className={clsx('icon-btn', p.view === 'queue' && 'bg-white/10 text-white')} onClick={() => p.setView(p.view === 'queue' ? 'now' : 'queue')} aria-label="Up next">
-          <ListMusic className="h-6 w-6" />
-        </button>
+        <div className="flex items-center">
+          <button className={clsx('icon-btn', p.view === 'queue' && 'bg-white/10 text-white')} onClick={() => p.setView(p.view === 'queue' ? 'now' : 'queue')} aria-label="Up next">
+            <ListMusic className="h-6 w-6" />
+          </button>
+          <TrackMenu track={t} />
+        </div>
       </header>
 
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-6 overflow-y-auto px-5 pb-[max(20px,env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:gap-14">

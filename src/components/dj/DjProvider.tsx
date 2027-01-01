@@ -4,6 +4,7 @@ import type { Vibe } from '@/lib/types';
 import { djPlan, djTracks } from '@/lib/dj';
 import { getLibrary } from '@/lib/library';
 import { usePlayer } from '../player/PlayerProvider';
+import { hush, speakLine } from '@/lib/voice';
 
 /** Aurora AI as the DJ: builds a set, talks between songs, and keeps the next set coming. */
 interface DjState { on: boolean; busy: boolean; said: string[]; voice: boolean; canSpeak: boolean; start: (request?: string) => Promise<void>; stop: () => void; setVoice: (v: boolean) => void }
@@ -30,20 +31,14 @@ export function DjProvider({ children }: { children: ReactNode }) {
   voiceRef.current = voice;
 
   useEffect(() => {
-    setCanSpeak('speechSynthesis' in window);
+    setCanSpeak(true);
     setVoiceState(localStorage.getItem('auralis.djVoice') !== 'off');
   }, []);
 
   const say = useCallback((line: string, notify = false) => {
     setSaid((x) => [line, ...x].slice(0, 12));
     if (notify) live.current.notify(line.length > 70 ? `${line.slice(0, 67)}…` : line);
-    if (!voiceRef.current || !('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(line);
-    u.rate = 1.03;
-    u.onstart = () => live.current.duck(true);
-    u.onend = u.onerror = () => live.current.duck(false);
-    speechSynthesis.speak(u);
+    if (voiceRef.current) void speakLine(line, (on) => live.current.duck(on));
   }, []);
 
   const build = useCallback(async () => {
@@ -69,7 +64,7 @@ export function DjProvider({ children }: { children: ReactNode }) {
     try {
       const { plan, tracks } = await build();
       if (mine !== run.current) return;
-      if (!tracks.length) { live.current.notify('The DJ couldn’t reach the music. Check your connection.'); return; }
+      if (!tracks.length) { live.current.notify(plan.style ? `No ${plan.style.label} found right now. Try again.` : 'The DJ couldn’t reach the music. Check your connection.'); return; }
       say(`${plan.say} First up, ${tracks[0].title} by ${tracks[0].artist}.`);
       live.current.playTracks(tracks, 0, { vibe: DJ_VIBE });
     } finally {
@@ -81,7 +76,7 @@ export function DjProvider({ children }: { children: ReactNode }) {
     run.current++;
     working.current = false;
     setBusy(false);
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    hush();
     live.current.duck(false);
     live.current.endVibe();
   }, []);
@@ -113,7 +108,7 @@ export function DjProvider({ children }: { children: ReactNode }) {
   const setVoice = useCallback((v: boolean) => {
     setVoiceState(v);
     localStorage.setItem('auralis.djVoice', v ? 'on' : 'off');
-    if (!v && 'speechSynthesis' in window) { speechSynthesis.cancel(); live.current.duck(false); }
+    if (!v) { hush(); live.current.duck(false); }
   }, []);
 
   const value = useMemo(() => ({ on, busy, said, voice, canSpeak, start, stop, setVoice }), [on, busy, said, voice, canSpeak, start, stop, setVoice]);

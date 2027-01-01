@@ -1,54 +1,43 @@
 import type { Track } from './types';
-import { SUPABASE_ANON_KEY, SUPABASE_URL, hasSupabase } from './env';
-import { searchTracks, trending } from './audius';
-import { listOriginals } from './originals';
+import { searchTracks } from './audius';
+import { AUDIUS_GENRES, pick, styleById, styleOfWords, styleTracks, type Style } from './match';
+import { playedRecently } from './played';
+import { aurora } from './ai';
 
 export interface DjSearch { query?: string; genre?: string; mood?: string }
-export interface DjPlan { say: string; searches: DjSearch[]; ai: boolean }
+export interface DjPlan { say: string; searches: DjSearch[]; style: Style | null; ai: boolean }
 
-/** Asks Aurora AI (edge function auralis-dj) what to play. If it can't answer, the DJ picks from the listener's own taste. */
+/** Asks Aurora AI what to play. If it can't answer, the DJ picks from the listener's own taste. */
 export async function djPlan(input: { request: string; history: string[]; taste: string[]; set: number; hour: number }): Promise<DjPlan> {
-  if (hasSupabase()) {
-    try {
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/auralis-dj`, {
-        method: 'POST', signal: AbortSignal.timeout(15000),
-        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
-        body: JSON.stringify(input),
-      });
-      const j = (await r.json()) as { say?: string; searches?: DjSearch[] };
-      if (r.ok && j.say && j.searches?.length) return { say: j.say, searches: j.searches, ai: true };
-    } catch {
-      /* fall back below */
-    }
-  }
+  // A named style ("Sunday gospel", "amapiano") is decided here, so the whole set stays in it.
+  const asked = styleOfWords(input.request);
+  const j = await aurora<{ say?: string; searches?: DjSearch[]; style?: string }>(input, 15000);
+  if (j?.say && j.searches?.length) return { say: j.say, searches: j.searches, style: asked ?? (input.request ? styleById(j.style) : null), ai: true };
   const words = input.request.trim();
   const searches: DjSearch[] = words ? [{ query: words }] : [...input.taste.slice(0, 3).map((genre) => ({ genre })), { query: 'afrobeats' }];
-  return { say: 'Aurora AI is off air for a moment, so I’m mixing this one from your own taste.', searches, ai: false };
+  return { say: 'Aurora AI is off air for a moment, so I’m mixing this one from your own taste.', searches, style: asked, ai: false };
 }
 
-const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
-/** Real songs for a plan, mixed so no artist takes over. */
+/** Real songs for a plan: all one style when one was asked for, and nothing heard lately. */
 export async function djTracks(plan: DjPlan, seen: Set<string>, n = 10): Promise<Track[]> {
-  const lists = await Promise.all(plan.searches.slice(0, 5).map(async (s) => {
-    let list = await searchTracks(s.query ?? '', { genre: s.genre, mood: s.mood, limit: 25 }).catch(() => []);
-    if (list.length < 3 && s.genre) list = await trending({ genre: s.genre, time: 'month', limit: 25 }).catch(() => []);
-    return shuffle(list);
-  }));
-  const originals = (await listOriginals({ order: 'new', limit: 20 }).catch(() => []))
-    .filter((o) => plan.searches.some((s) => s.genre && o.genre?.toLowerCase() === s.genre.toLowerCase()));
-  lists.unshift(shuffle(originals).slice(0, 2));
-  const out: Track[] = [];
-  const artists = new Map<string, number>();
-  for (let i = 0; out.length < n && lists.some((l) => i < l.length); i++) {
-    for (const l of lists) {
-      const t = l[i];
-      if (!t || out.length >= n || seen.has(t.key) || (artists.get(t.artist) ?? 0) >= 2) continue;
-      seen.add(t.key);
-      artists.set(t.artist, (artists.get(t.artist) ?? 0) + 1);
-      out.push(t);
-    }
+  const exclude = new Set(seen);
+  let out: Track[];
+  if (plan.style) {
+    out = await styleTracks(plan.style, n, exclude);
+  } else {
+    const lists = await Promise.all(plan.searches.slice(0, 4).map(async (s) => {
+      const style = styleOfWords(`${s.genre ?? ''} ${s.query ?? ''}`);
+      if (style) return styleTracks(style, n, exclude).catch(() => [] as Track[]);
+      const genre = s.genre && AUDIUS_GENRES.includes(s.genre) ? s.genre : undefined;
+      const offset = Math.floor(Math.random() * 3) * 20;
+      let list = await searchTracks(s.query ?? '', { genre, mood: s.mood, limit: 30, offset }).catch(() => [] as Track[]);
+      if (list.length < 5) list = await searchTracks(s.query ?? '', { genre, limit: 30 }).catch(() => [] as Track[]);
+      return list;
+    }));
+    // take turns between the searches, so the set has the whole request in it
+    const scored = lists.flatMap((l) => l.map((t, i) => ({ t, score: 3 - Math.min(3, i / 8) })));
+    out = pick(scored, n, new Set([...exclude, ...playedRecently(60)]));
   }
-  if (!out.length) out.push(...shuffle(await trending({ time: 'week', limit: 30 }).catch(() => [])).slice(0, n));
+  out.forEach((t) => seen.add(t.key));
   return out;
 }

@@ -13,6 +13,9 @@ export interface LocalPlaylist {
   createdAt: number;
   tracks: Track[];
   from?: { id: string; owner: string; artwork: string | null }; // saved from the catalogue
+  offline?: boolean; // keep every song downloaded, including ones added later
+  photo?: string; // the listener's own picture (small data URL)
+  banner?: string;
 }
 export interface HistoryItem {
   track: Track;
@@ -26,6 +29,7 @@ export interface LibraryState {
   history: HistoryItem[]; // newest first, capped
   followed: { handle: string; name: string; avatar: string | null; source: Track['source'] }[];
   updatedAt: number;
+  likedOffline?: boolean;
 }
 
 const KEY = 'auralis.library.v1';
@@ -115,11 +119,19 @@ export function createPlaylist(title: string, tracks: Track[] = []): string {
 }
 
 /** Keeps a whole catalogue playlist in the library. */
-export function savePlaylist(title: string, tracks: Track[], from: NonNullable<LocalPlaylist['from']>) {
+export function savePlaylist(title: string, tracks: Track[], from: NonNullable<LocalPlaylist['from']>, offline?: boolean) {
   update((s) => s.playlists.some((p) => p.from?.id === from.id) ? s : {
     ...s,
-    playlists: [{ id: `pl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, createdAt: Date.now(), tracks: tracks.map(slim), from }, ...s.playlists],
+    playlists: [{ id: `pl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, createdAt: Date.now(), tracks: tracks.map(slim), from, offline }, ...s.playlists],
   });
+}
+
+export function editPlaylist(id: string, patch: Partial<Pick<LocalPlaylist, 'title' | 'offline' | 'photo' | 'banner'>>) {
+  update((s) => ({ ...s, playlists: s.playlists.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+}
+
+export function setLikedOffline(on: boolean) {
+  update((s) => ({ ...s, likedOffline: on }));
 }
 
 export function unsavePlaylist(fromId: string) {

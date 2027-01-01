@@ -81,7 +81,7 @@ interface AudiusUser {
 }
 interface AudiusTrack {
   id: string; title: string; duration: number; genre?: string | null; mood?: string | null;
-  play_count?: number; favorite_count?: number; release_date?: string | null;
+  play_count?: number; favorite_count?: number; release_date?: string | null; tags?: string | null;
   artwork?: Record<string, string> | null; user: AudiusUser; is_streamable?: boolean;
 }
 interface AudiusPlaylist {
@@ -105,6 +105,7 @@ export function mapTrack(t: AudiusTrack): Track {
     artworkLarge: pic(t.artwork, '1000x1000'),
     duration: t.duration ?? 0,
     genre: t.genre ?? null,
+    tags: t.tags ?? null,
     mood: t.mood ?? null,
     plays: t.play_count ?? 0,
     likes: t.favorite_count ?? 0,

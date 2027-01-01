@@ -1,13 +1,15 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Track, Vibe } from '@/lib/types';
-import { searchTracks, streamUrl, trending } from '@/lib/audius';
+import { searchTracks, streamUrl } from '@/lib/audius';
 import { recordListen } from '@/lib/library';
 import { artworkColors, seedColor } from '@/lib/color';
 import { androidPlayer } from '@/lib/android';
 import { logOriginalPlay } from '@/lib/originals';
 import { downloadedRow } from '@/lib/downloads';
 import { similarTracks } from '@/lib/similar';
+import { pick, shuffled, styleById, styleTracks } from '@/lib/match';
+import { rememberPlayed } from '@/lib/played';
 
 export type Repeat = 'off' | 'all' | 'one';
 export type FxPreset = 'flat' | 'bass' | 'vocal' | 'night' | 'club' | 'acoustic';
@@ -94,6 +96,14 @@ export function usePlayer(): PlayerApi {
   const c = useContext(Ctx);
   if (!c) throw new Error('usePlayer outside PlayerProvider');
   return c;
+}
+
+/** A station's songs: only its style, and new each time. */
+async function vibeTracks(vibe: Vibe, exclude: Set<string>): Promise<Track[]> {
+  const style = styleById(vibe.style);
+  if (style) return styleTracks(style, 25, exclude);
+  const list = await searchTracks(vibe.search.query ?? '', { genre: vibe.search.genre, mood: vibe.search.mood, limit: 40 });
+  return pick(list.map((t) => ({ t, score: 1 })), 25, exclude);
 }
 
 const FX_KEY = 'auralis.fx.v1';
@@ -254,6 +264,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
     async (t: Track, opts: { at?: number; play?: boolean } = {}) => {
       const token = ++loadToken.current;
       flushListen();
+      if (opts.play ?? true) rememberPlayed(t.key);
       listened.current = { key: t.key, seconds: 0, logged: false, lastTick: 0 };
       const play = opts.play ?? true;
       set({ current: t, position: opts.at ?? 0, duration: t.duration || 0, buffering: true, playing: play });
@@ -315,7 +326,8 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
   const refill = useCallback((seed?: Track): Promise<void> => {
     const st = sRef.current;
     if (refilling.current) return refilling.current;
-    if (st.vibe?.id === 'dj' || (!st.vibe && !st.autoplay)) return Promise.resolve(); // the DJ fills its own queue
+    // the DJ fills its own queue; with repeat on, the listener wants this list again, not more songs
+    if (st.vibe?.id === 'dj' || (st.repeat === 'all' && st.queue.length > 1) || (!st.vibe && !st.autoplay)) return Promise.resolve();
     const gen = queueGen.current;
     const job = (async () => {
       try {
@@ -323,13 +335,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
         let fresh: Track[] = [];
         const like = seed ?? st.current;
         if (st.vibe) {
-          let more = await searchTracks(st.vibe.search.query ?? '', { genre: st.vibe.search.genre, mood: st.vibe.search.mood, limit: 40, offset: st.queue.length });
-          if (more.filter((t) => !seen.has(t.key)).length < 3) more = [...more, ...(await trending({ genre: st.vibe.search.genre, time: 'month', limit: 40 }))];
-          fresh = more.filter((t) => !seen.has(t.key));
-          for (let i = fresh.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
-          }
+          fresh = await vibeTracks(st.vibe, seen);
         } else if (like) {
           fresh = await similarTracks(like, seen);
         }
@@ -363,20 +369,8 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
     const st = sRef.current;
     if (!st.queue.length) return;
     let i = st.index + 1;
-    if (st.shuffle && st.queue.length > 2) {
-      // Pick something ahead we haven't heard; move it next so "previous" still works.
-      const ahead = st.queue.slice(st.index + 1);
-      if (ahead.length > 1) {
-        const pick = 1 + Math.floor(Math.random() * (ahead.length - 1));
-        const q = [...st.queue];
-        const [t] = q.splice(st.index + 1 + pick, 1);
-        q.splice(st.index + 1, 0, t);
-        sRef.current = { ...st, queue: q };
-        set({ queue: q });
-      }
-    }
     if (i >= sRef.current.queue.length) {
-      if (st.repeat === 'all') i = 0;
+      if (st.repeat === 'all' && st.queue.length > 1) i = 0;
       else {
         refill().then(() => {
           if (sRef.current.queue.length > st.index + 1) goTo(st.index + 1);
@@ -503,9 +497,57 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
     set({ volume: vol });
   }, [set]);
 
+  const inOrder = useRef<Track[] | null>(null); // the list as it was before shuffle
+  const toggleShuffle = useCallback(() => {
+    const st = sRef.current;
+    const on = !st.shuffle;
+    const head = st.queue.slice(0, st.index + 1);
+    let ahead = st.queue.slice(st.index + 1);
+    if (on) {
+      inOrder.current = st.queue;
+      ahead = shuffled(ahead);
+    } else if (inOrder.current) {
+      // carry on from the current song in the original order
+      const order = inOrder.current;
+      const at = order.findIndex((t) => t.key === st.current?.key);
+      const known = new Set(order.map((t) => t.key));
+      ahead = [...(at >= 0 ? order.slice(at + 1) : []), ...ahead.filter((t) => !known.has(t.key))];
+      inOrder.current = null;
+    }
+    const queue = [...head, ...ahead];
+    sRef.current = { ...st, queue, shuffle: on };
+    set({ queue, shuffle: on });
+    notify(on ? 'Shuffle on' : 'Playing in order');
+  }, [notify, set]);
+
+  const cycleRepeat = useCallback(() => {
+    const repeat: Repeat = sRef.current.repeat === 'off' ? 'all' : sRef.current.repeat === 'all' ? 'one' : 'off';
+    sRef.current = { ...sRef.current, repeat };
+    set({ repeat });
+    notify(repeat === 'all' ? 'Repeating the list' : repeat === 'one' ? 'Repeating this song' : 'Repeat off');
+    try { localStorage.setItem('auralis.repeat', repeat); } catch { /* full */ }
+  }, [notify, set]);
+
+  // let the player itself loop one song: it keeps working with the screen off
+  useEffect(() => {
+    for (const el of [fxEl.current, plainEl.current]) if (el) el.loop = s.repeat === 'one';
+  }, [s.repeat]);
+  useEffect(() => {
+    const r = localStorage.getItem('auralis.repeat');
+    if (r === 'all' || r === 'one') set({ repeat: r });
+  }, [set]);
+
   const playTracks = useCallback(
     (tracks: Track[], start = 0, opts: { vibe?: Vibe | null } = {}) => {
       if (!tracks.length) return;
+      // a new list: shuffle stays on for it, starting with the chosen song
+      inOrder.current = null;
+      if (sRef.current.shuffle) {
+        inOrder.current = tracks;
+        const first = tracks[Math.max(0, Math.min(start, tracks.length - 1))];
+        tracks = [first, ...shuffled(tracks.filter((t) => t !== first))];
+        start = 0;
+      }
       queueGen.current++;
       refilling.current = null;
       sRef.current = { ...sRef.current, queue: tracks, vibe: opts.vibe ?? null };
@@ -562,14 +604,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
       set({ vibe, buffering: true });
       notify(`Tuning into ${vibe.label}`);
       try {
-        let list = await searchTracks(vibe.search.query ?? '', { genre: vibe.search.genre, mood: vibe.search.mood, limit: 40 });
-        if (list.length < 8) list = [...list, ...(await trending({ genre: vibe.search.genre, time: 'month', limit: 30 }))];
-        const seen = new Set<string>();
-        list = list.filter((t) => (seen.has(t.key) ? false : (seen.add(t.key), true)));
-        for (let i = list.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [list[i], list[j]] = [list[j], list[i]];
-        }
+        const list = await vibeTracks(vibe, new Set());
         if (!list.length) {
           notify('Nothing on that vibe right now');
           set({ buffering: false });
@@ -721,8 +756,8 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
   const api = useMemo<PlayerApi>(() => ({
     ...s,
     playTracks, playSong, addAllToQueue, clearUpcoming, playVibe, playNext, addToQueue, removeAt, jumpTo: (i) => goTo(i), toggle, pause, resume, next, prev, seek, setVolume,
-    toggleShuffle: () => set((x) => ({ shuffle: !x.shuffle })),
-    cycleRepeat: () => set((x) => ({ repeat: x.repeat === 'off' ? 'all' : x.repeat === 'all' ? 'one' : 'off' })),
+    toggleShuffle,
+    cycleRepeat,
     setAutoplay: (b) => set({ autoplay: b }),
     setFx, setSleep, setView: (view) => set({ view }), notify,
     setPanel: (panel) => set({ panel }),
@@ -734,7 +769,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
     getAnalyser: () => (sRef.current.fxReady ? graph.current?.analyser ?? null : null),
     getTime: () => active.current?.currentTime ?? 0,
     syncTo,
-  }), [s, playTracks, playSong, addAllToQueue, clearUpcoming, playVibe, playNext, addToQueue, removeAt, goTo, toggle, pause, resume, next, prev, seek, setVolume, set, setFx, setSleep, notify, syncTo]);
+  }), [s, playTracks, playSong, addAllToQueue, clearUpcoming, playVibe, playNext, addToQueue, removeAt, goTo, toggle, pause, resume, next, prev, seek, setVolume, set, setFx, setSleep, notify, syncTo, toggleShuffle, cycleRepeat]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

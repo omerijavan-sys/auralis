@@ -10,7 +10,8 @@ and listening together live. Dark liquid-glass design.
 - **Player**: floating glass dock; full-screen player with a live aura that reads the music (Web Audio
   analyser), colours taken from the cover, Aura FX (EQ presets, bass/voice/sparkle, 8D Orbit, Wide Stage),
   sleep timer with fade-out, lock-screen controls (Media Session), keyboard shortcuts.
-- **Aurora AI DJ** (`/dj`): ask for a mood; the edge function `supabase/functions/auralis-dj` plans the set.
+- **Aurora AI** (`supabase/functions/auralis-dj`): the DJ's sets and voice, related search words, and what should follow a song.
+- **Matching** (`src/lib/match.ts`): a style's songs only; nothing unrelated is ever used to fill a set.
 - **Downloads**: songs kept inside the app (IndexedDB) that play offline (`public/sw.js`).
 - **Lyrics** from LRCLIB, following the song; **artist panel** on the right.
 - **Vibe Radio + Autoplay**: endless queues that refill from the catalogue and never stop.

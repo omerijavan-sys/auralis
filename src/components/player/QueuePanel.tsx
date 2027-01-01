@@ -4,6 +4,7 @@ import { ChevronLeft, Infinity as InfinityIcon, X } from 'lucide-react';
 import { usePlayer } from './PlayerProvider';
 import { Artwork, PlayingBars } from '../Artwork';
 import { createPlaylist } from '@/lib/library';
+import { TrackMenu } from '../TrackMenu';
 
 export function QueuePanel() {
   const p = usePlayer();
@@ -49,6 +50,7 @@ export function QueuePanel() {
                   <span className="block truncate text-xs text-soft">{t.artist}</span>
                 </span>
               </button>
+              <TrackMenu track={t} buttonClass="h-8 w-8" />
               <button className="icon-btn h-8 w-8 opacity-60 group-hover:opacity-100" onClick={() => p.removeAt(i)} aria-label="Remove"><X className="h-4 w-4" /></button>
             </div>
           );

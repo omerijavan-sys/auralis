@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
 import { Clock, Download, Heart, ListMusic, Plus, UserRound } from 'lucide-react';
 import { createPlaylist, useLibrary } from '@/lib/library';
-import { download, useDownloads } from '@/lib/downloads';
+import { useDownloads } from '@/lib/downloads';
+import { OfflineButton } from '@/components/PlaylistActions';
 import { TrackRow } from '@/components/Tracks';
 import { Artwork } from '@/components/Artwork';
 import { usePlayer } from '@/components/player/PlayerProvider';
@@ -23,14 +24,6 @@ export function LibraryView() {
   const dl = useDownloads();
   const saved = dl.items.map((d) => d.track);
   const mb = Math.round(dl.items.reduce((n, d) => n + d.size, 0) / 1048576);
-  const missing = lib.liked.filter((t) => !dl.items.some((d) => d.key === t.key));
-  const saving = Object.keys(dl.busy).length > 0;
-  async function downloadLiked() {
-    let failed = 0;
-    for (const t of missing) await download(t).catch(() => { failed++; });
-    p.notify(failed ? `${failed} of your liked songs couldn’t be downloaded` : 'Liked songs downloaded');
-  }
-
   const tabs: { id: Tab; label: string; icon: typeof Heart; n: number }[] = [
     { id: 'liked', label: 'Liked', icon: Heart, n: lib.liked.length },
     { id: 'downloads', label: 'Downloads', icon: Download, n: dl.items.length },
@@ -67,9 +60,7 @@ export function LibraryView() {
               <span aria-hidden className="absolute -left-10 -top-16 h-56 w-56 rounded-full bg-gradient-to-br from-pink-500 to-violet-600 opacity-60 blur-[60px]" />
               <span className="relative flex h-20 w-20 items-center justify-center rounded-[22px] bg-gradient-to-br from-pink-400 via-fuchsia-500 to-violet-600 shadow-[0_10px_40px_-8px_rgba(236,72,153,.8)]"><Heart className="h-9 w-9 fill-white" /></span>
               <div className="relative flex-1"><p className="h-display text-2xl">Liked songs</p><p className="text-sm text-soft">{lib.liked.length} songs</p></div>
-              {missing.length > 0 && (
-                <button className="btn-glass relative" disabled={saving} onClick={downloadLiked} aria-label="Download liked songs"><Download className="h-4 w-4" /><span className="hidden sm:inline">{saving ? 'Downloading…' : 'Download'}</span></button>
-              )}
+              <div className="relative"><OfflineButton liked title="Liked songs" tracks={lib.liked} /></div>
               <button className="btn-light relative" onClick={() => p.playTracks(lib.liked, 0)}>Play</button>
             </div>
             <div className="glass rounded-[26px] p-2">{lib.liked.map((t, i) => <TrackRow key={t.key} track={t} list={lib.liked} index={i} />)}</div>
@@ -90,7 +81,7 @@ export function LibraryView() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {lib.playlists.map((pl) => (
               <Link key={pl.id} href={`/library/${pl.id}`} className="glass rounded-[22px] p-2 transition hover:-translate-y-1">
-                <Mosaic tracks={pl.tracks} seed={pl.id} />
+                <Mosaic tracks={pl.tracks} seed={pl.id} photo={pl.photo} />
                 <p className="truncate px-1 pt-2.5 font-semibold">{pl.title}</p>
                 <p className="px-1 pb-1 text-xs text-soft">{pl.tracks.length} songs</p>
               </Link>
@@ -117,8 +108,9 @@ export function LibraryView() {
   );
 }
 
-export function Mosaic({ tracks, seed, className }: { tracks: { artwork: string | null; key: string }[]; seed: string; className?: string }) {
+export function Mosaic({ tracks, seed, className, photo }: { tracks: { artwork: string | null; key: string }[]; seed: string; className?: string; photo?: string }) {
   const arts = tracks.slice(0, 4);
+  if (photo) return <img src={photo} alt="" className={clsx('aspect-square w-full object-cover rounded-[16px]', className)} />;
   if (arts.length < 4) return <Artwork src={arts[0]?.artwork} seed={seed} className={clsx('w-full', className)} rounded="rounded-[16px]" />;
   return (
     <div className={clsx('grid aspect-square w-full grid-cols-2 overflow-hidden rounded-[16px]', className)}>

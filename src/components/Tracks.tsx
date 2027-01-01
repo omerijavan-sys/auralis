@@ -7,6 +7,7 @@ import type { Track } from '@/lib/types';
 import { usePlayer } from './player/PlayerProvider';
 import { Artwork, PlayingBars } from './Artwork';
 import { TrackMenu } from './TrackMenu';
+import { DownloadButton } from './Downloads';
 import { fmtCount, fmtTime } from '@/lib/format';
 import { isLiked, toggleLike, useLibrary } from '@/lib/library';
 import { artistHref } from '@/lib/links';
@@ -49,6 +50,10 @@ export function TrackCard({ track, list, index }: { track: Track; list: Track[];
           </p>
         </div>
       </button>
+      <div className="mt-1 flex justify-end gap-1">
+        <DownloadButton track={track} />
+        <TrackMenu track={track} />
+      </div>
     </motion.div>
   );
 }
@@ -102,6 +107,7 @@ export function TrackRow({ track, list, index, showIndex, showArt = true, radio,
         <Heart className={clsx('h-[18px] w-[18px]', liked && 'fill-aura-pink')} />
       </button>
       <span className="hidden w-11 text-right text-[13px] tabular-nums text-muted sm:block">{fmtTime(track.duration)}</span>
+      <DownloadButton track={track} />
       <TrackMenu track={track} inPlaylist={inPlaylist} />
     </div>
   );
