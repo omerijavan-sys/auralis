@@ -14,6 +14,8 @@ and listening together live. Dark liquid-glass design.
 - **Downloads**: songs kept inside the app (IndexedDB) that play offline (`public/sw.js`).
 - **Lyrics** from LRCLIB, following the song; **artist panel** on the right.
 - **Vibe Radio + Autoplay**: endless queues that refill from the catalogue and never stop.
+- **Playlists**: save a whole catalogue playlist to your library, queue or download all of it, reorder and
+  remove songs. A picked song is followed by songs like it (genre, mood, artist); the queue survives a reload.
 - **Listen Together**: rooms with a 6-letter code. Host broadcasts the song and position over Supabase
   Realtime; everyone follows within a second. Live emoji reactions and chat. No tables needed.
 - **Your Aura**: minutes, streak, top artists, your sound, level from Spark to Supernova, and a

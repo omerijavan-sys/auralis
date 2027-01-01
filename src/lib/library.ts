@@ -12,6 +12,7 @@ export interface LocalPlaylist {
   title: string;
   createdAt: number;
   tracks: Track[];
+  from?: { id: string; owner: string; artwork: string | null }; // saved from the catalogue
 }
 export interface HistoryItem {
   track: Track;
@@ -111,6 +112,32 @@ export function createPlaylist(title: string, tracks: Track[] = []): string {
   const id = `pl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   update((s) => ({ ...s, playlists: [{ id, title: title.trim() || 'My mix', createdAt: Date.now(), tracks: tracks.map(slim) }, ...s.playlists] }));
   return id;
+}
+
+/** Keeps a whole catalogue playlist in the library. */
+export function savePlaylist(title: string, tracks: Track[], from: NonNullable<LocalPlaylist['from']>) {
+  update((s) => s.playlists.some((p) => p.from?.id === from.id) ? s : {
+    ...s,
+    playlists: [{ id: `pl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, createdAt: Date.now(), tracks: tracks.map(slim), from }, ...s.playlists],
+  });
+}
+
+export function unsavePlaylist(fromId: string) {
+  update((s) => ({ ...s, playlists: s.playlists.filter((p) => p.from?.id !== fromId) }));
+}
+
+export function moveInPlaylist(id: string, key: string, by: 1 | -1) {
+  update((s) => ({
+    ...s,
+    playlists: s.playlists.map((p) => {
+      if (p.id !== id) return p;
+      const tracks = [...p.tracks];
+      const i = tracks.findIndex((x) => x.key === key);
+      if (i < 0 || i + by < 0 || i + by >= tracks.length) return p;
+      [tracks[i], tracks[i + by]] = [tracks[i + by], tracks[i]];
+      return { ...p, tracks };
+    }),
+  }));
 }
 
 export function addToPlaylist(id: string, t: Track) {

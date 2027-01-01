@@ -6,9 +6,9 @@ import { usePlayer } from './player/PlayerProvider';
 import { Artwork } from './Artwork';
 import { TrackRow } from './Tracks';
 
-export function CollectionView({ kicker, title, by, artwork, seed, description, tracks, actions, cover }: {
+export function CollectionView({ kicker, title, by, artwork, seed, description, tracks, actions, cover, playlistId }: {
   kicker: string; title: string; by?: string; artwork?: string | null; seed: string; description?: string | null; tracks: Track[];
-  actions?: React.ReactNode; cover?: React.ReactNode;
+  actions?: React.ReactNode; cover?: React.ReactNode; playlistId?: string;
 }) {
   const p = usePlayer();
   const total = tracks.reduce((n, t) => n + t.duration, 0);
@@ -33,7 +33,7 @@ export function CollectionView({ kicker, title, by, artwork, seed, description, 
       </section>
       <div className="mt-6">
         {tracks.length ? (
-          <div className="glass rounded-[26px] p-2">{tracks.map((t, i) => <TrackRow key={`${t.key}-${i}`} track={t} list={tracks} index={i} showIndex />)}</div>
+          <div className="glass rounded-[26px] p-2">{tracks.map((t, i) => <TrackRow key={`${t.key}-${i}`} track={t} list={tracks} index={i} showIndex inPlaylist={playlistId} />)}</div>
         ) : <p className="px-1 text-soft">No songs here yet.</p>}
       </div>
       <span hidden>{fmtTime(total)}</span>

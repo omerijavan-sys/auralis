@@ -23,7 +23,7 @@ export function TrackCard({ track, list, index }: { track: Track; list: Track[];
     >
       <button
         className="glass relative block w-full overflow-hidden rounded-[22px] p-2 text-left"
-        onClick={() => (isCurrent ? p.toggle() : p.playTracks(list, index))}
+        onClick={() => (isCurrent ? p.toggle() : p.playSong(track))}
         aria-label={`Play ${track.title}`}
       >
         <div className="relative">
@@ -54,17 +54,19 @@ export function TrackCard({ track, list, index }: { track: Track; list: Track[];
 }
 
 /** One line in a list, Apple Music style but glassy. */
-export function TrackRow({ track, list, index, showIndex, showArt = true }: { track: Track; list: Track[]; index: number; showIndex?: boolean; showArt?: boolean }) {
+export function TrackRow({ track, list, index, showIndex, showArt = true, radio, inPlaylist }: { track: Track; list: Track[]; index: number; showIndex?: boolean; showArt?: boolean; radio?: boolean; inPlaylist?: string }) {
   const p = usePlayer();
   const lib = useLibrary();
   const isCurrent = p.current?.key === track.key;
   const liked = isLiked(lib, track.key);
+  // from a chart or search, songs like it come next; in a playlist, the playlist goes on
+  const play = () => (radio ? p.playSong(track) : p.playTracks(list, index));
   return (
     <div
       role="button"
       tabIndex={0}
-      onClick={() => (isCurrent ? p.toggle() : p.playTracks(list, index))}
-      onKeyDown={(e) => e.key === 'Enter' && p.playTracks(list, index)}
+      onClick={() => (isCurrent ? p.toggle() : play())}
+      onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && play()}
       className={clsx(
         'group flex items-center gap-3 rounded-2xl px-2.5 py-2 transition hover:bg-white/[0.06]',
         isCurrent && 'bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)]',
@@ -100,7 +102,7 @@ export function TrackRow({ track, list, index, showIndex, showArt = true }: { tr
         <Heart className={clsx('h-[18px] w-[18px]', liked && 'fill-aura-pink')} />
       </button>
       <span className="hidden w-11 text-right text-[13px] tabular-nums text-muted sm:block">{fmtTime(track.duration)}</span>
-      <TrackMenu track={track} />
+      <TrackMenu track={track} inPlaylist={inPlaylist} />
     </div>
   );
 }

@@ -61,7 +61,7 @@ export function HomeView({ world: initialWorld, africa, playlists }: { world: Tr
             </div>
           </div>
           {world[0] && (
-            <button onClick={() => p.playTracks(world, 0)} className="group relative flex items-center gap-4 rounded-[24px] bg-black/25 p-3 pr-5 text-left backdrop-blur-xl transition hover:bg-black/35 lg:w-[360px]">
+            <button onClick={() => p.playSong(world[0])} className="group relative flex items-center gap-4 rounded-[24px] bg-black/25 p-3 pr-5 text-left backdrop-blur-xl transition hover:bg-black/35 lg:w-[360px]">
               <div className="relative">
                 <Artwork src={world[0].artwork} seed={world[0].key} className="h-20 w-20 shadow-[0_10px_40px_rgba(0,0,0,.5)]" rounded="rounded-[18px]" />
                 <span className="absolute inset-0 flex items-center justify-center rounded-[18px] bg-black/30 opacity-0 transition group-hover:opacity-100"><Play className="h-7 w-7 fill-white" /></span>
@@ -140,7 +140,7 @@ export function HomeView({ world: initialWorld, africa, playlists }: { world: Tr
             {world.slice(0, 10).map((t, i) => {
               const on = p.current?.key === t.key;
               return (
-                <button key={t.key} onClick={() => (on ? p.toggle() : p.playTracks(world, i))}
+                <button key={t.key} onClick={() => (on ? p.toggle() : p.playSong(t))}
                   className={clsx('glass group flex min-w-0 items-center gap-4 rounded-[22px] p-2.5 pr-4 text-left transition hover:bg-white/[0.08]', on && 'ring-1 ring-aura-cyan/50')}>
                   <span className={clsx('w-9 text-center font-display text-[30px] font-bold leading-none', i < 3 ? 'text-aura' : 'text-white/30')}>{i + 1}</span>
                   <Artwork src={t.artwork} seed={t.key} className="h-14 w-14" rounded="rounded-2xl" />

@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
 import { BadgeCheck, Search, X } from 'lucide-react';
-import type { Artist, Track } from '@/lib/types';
-import { searchArtists, searchTracks, trending, type TrendTime } from '@/lib/audius';
+import type { Artist, Playlist, Track } from '@/lib/types';
+import { searchArtists, searchPlaylists, searchTracks, trending, type TrendTime } from '@/lib/audius';
 import { searchOriginals } from '@/lib/originals';
 import { GENRES } from '@/lib/vibes';
 import { fmtCount } from '@/lib/format';
@@ -26,6 +26,18 @@ export function SearchView() {
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [artists, setArtists] = useState<Artist[]>([]);
   const [originals, setOriginals] = useState<Track[]>([]);
+  const [lists, setLists] = useState<Playlist[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    try { setRecent(JSON.parse(localStorage.getItem('auralis.searches') ?? '[]')); } catch { /* none */ }
+  }, []);
+  const remember = (term: string) => {
+    const t = term.trim();
+    if (!t) return;
+    const next = [t, ...recent.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 8);
+    setRecent(next);
+    localStorage.setItem('auralis.searches', JSON.stringify(next));
+  };
   const [genre, setGenre] = useState<string | null>(params.get('genre'));
   const [time, setTime] = useState<TrendTime>('week');
   const [charts, setCharts] = useState<Track[] | null>(null);
@@ -42,19 +54,22 @@ export function SearchView() {
       setTracks(null);
       setArtists([]);
       setOriginals([]);
+      setLists([]);
       return;
     }
     setTracks(null);
     const t = setTimeout(async () => {
-      const [tr, ar, or] = await Promise.all([
+      const [tr, ar, or, pl] = await Promise.all([
         searchTracks(term, { limit: 30 }).catch(() => [] as Track[]),
         searchArtists(term, 10).catch(() => [] as Artist[]),
         searchOriginals(term),
+        searchPlaylists(term).catch(() => [] as Playlist[]),
       ]);
       if (id !== reqId.current) return;
       setTracks(tr);
       setArtists(ar);
       setOriginals(or);
+      setLists(pl);
     }, 250);
     return () => clearTimeout(t);
   }, [q]);
@@ -75,7 +90,7 @@ export function SearchView() {
       <div className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 -mx-4 px-4 pb-3 pt-1 lg:static lg:mx-0 lg:px-0">
         <div className="glass-strong flex items-center gap-3 rounded-[22px] px-4 py-3.5">
           <Search className="h-5 w-5 text-soft" />
-          <input ref={inputRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Songs, artists, vibes…"
+          <input ref={inputRef} autoFocus onKeyDown={(e) => e.key === 'Enter' && remember(q)} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Songs, artists, vibes…"
             className="flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted" />
           {q && <button onClick={() => { setQ(''); inputRef.current?.focus(); }} className="icon-btn h-8 w-8" aria-label="Clear"><X className="h-4 w-4" /></button>}
         </div>
@@ -86,14 +101,30 @@ export function SearchView() {
       </div>
 
       {searching ? (
-        <div className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
+        <div onClickCapture={() => remember(q)} className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
           <section>
             <h2 className="h-display mb-2 px-1 text-xl">Songs</h2>
             {tracks === null ? <RowsSkeleton n={8} /> : all.length ? (
-              <div className="glass rounded-[26px] p-2">{all.map((t, i) => <TrackRow key={t.key} track={t} list={all} index={i} />)}</div>
+              <div className="glass rounded-[26px] p-2">{all.map((t, i) => <TrackRow key={t.key} track={t} list={all} index={i} radio />)}</div>
             ) : <p className="px-1 text-soft">No songs match &quot;{q}&quot;.</p>}
           </section>
           <section>
+            {lists.length > 0 && (
+              <div className="mb-6">
+                <h2 className="h-display mb-2 px-1 text-xl">Playlists and albums</h2>
+                <div className="space-y-2">
+                  {lists.slice(0, 6).map((pl) => (
+                    <Link key={pl.id} href={`/playlist/${pl.id}`} className="glass flex items-center gap-3 rounded-[20px] p-2.5 transition hover:bg-white/[0.08]">
+                      <Artwork src={pl.artwork} seed={pl.id} className="h-14 w-14" rounded="rounded-2xl" />
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">{pl.title}</span>
+                        <span className="block truncate text-sm text-soft">{pl.trackCount} songs · {pl.owner}</span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
             <h2 className="h-display mb-2 px-1 text-xl">Artists</h2>
             <div className="space-y-2">
               {artists.map((a) => (
@@ -111,6 +142,13 @@ export function SearchView() {
         </div>
       ) : (
         <>
+          {recent.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2 px-1">
+              <span className="eyebrow">Recent</span>
+              {recent.map((r) => <button key={r} className="glass-pill px-3 py-1.5 text-xs" onClick={() => setQ(r)}>{r}</button>)}
+              <button className="text-xs text-muted hover:text-white" onClick={() => { setRecent([]); localStorage.removeItem('auralis.searches'); }}>Clear</button>
+            </div>
+          )}
           <h2 className="h-display mb-3 mt-5 px-1 text-xl">Browse by sound</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {GENRES.slice(0, 15).map((g, i) => (
@@ -143,7 +181,7 @@ export function SearchView() {
                 <div className="flex justify-end px-2 pb-1 pt-1">
                   <button className="btn-light px-4 py-1.5 text-xs" onClick={() => p.playTracks(charts, 0)}>Play all</button>
                 </div>
-                {charts.map((t, i) => <TrackRow key={t.key} track={t} list={charts} index={i} showIndex />)}
+                {charts.map((t, i) => <TrackRow key={t.key} track={t} list={charts} index={i} showIndex radio />)}
               </div>
             ) : <p className="px-1 text-soft">Nothing here yet. Try another sound.</p>}
           </div>

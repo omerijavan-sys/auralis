@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { ChevronLeft, Infinity as InfinityIcon, X } from 'lucide-react';
 import { usePlayer } from './PlayerProvider';
 import { Artwork, PlayingBars } from '../Artwork';
+import { createPlaylist } from '@/lib/library';
 
 export function QueuePanel() {
   const p = usePlayer();
@@ -13,13 +14,19 @@ export function QueuePanel() {
         <button className="icon-btn h-9 w-9" onClick={() => p.setView('now')} aria-label="Back"><ChevronLeft className="h-5 w-5" /></button>
         <div className="flex-1">
           <p className="font-display text-lg font-bold">Up next</p>
-          <p className="text-[12px] text-soft">{p.vibe ? `${p.vibe.label} keeps going forever` : 'Autoplay keeps the music going'}</p>
+          <p className="text-[12px] text-soft">{p.vibe ? `${p.vibe.label} keeps going forever` : 'Songs like this one keep coming'}</p>
         </div>
         <button onClick={() => p.setAutoplay(!p.autoplay)} className={clsx('glass-pill px-3 py-1.5 text-xs', p.autoplay ? 'text-aura-cyan' : 'text-soft')}>
           <InfinityIcon className="h-4 w-4" /> {p.autoplay ? 'On' : 'Off'}
         </button>
       </div>
       <div className="overflow-y-auto p-2">
+        {p.current && (
+          <div className="mb-2 flex gap-2 px-1">
+            <button className="glass-pill px-3 py-1.5 text-xs" onClick={() => { createPlaylist(`${p.current!.title} mix`, p.queue.slice(p.index, p.index + 60)); p.notify('Saved as a playlist'); }}>Save as playlist</button>
+            {upNext.length > 0 && <button className="glass-pill px-3 py-1.5 text-xs" onClick={p.clearUpcoming}>Clear</button>}
+          </div>
+        )}
         {p.current && (
           <div className="mb-2 flex items-center gap-3 rounded-2xl bg-white/[0.07] px-2.5 py-2">
             <Artwork src={p.current.artwork} seed={p.current.key} className="h-11 w-11" rounded="rounded-xl" />

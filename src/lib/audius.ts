@@ -162,6 +162,12 @@ export async function trendingPlaylists(limit = 12): Promise<Playlist[]> {
   return data.map(mapPlaylist);
 }
 
+export async function searchPlaylists(query: string, limit = 10): Promise<Playlist[]> {
+  if (DEMO) return demoPlaylists(3);
+  const data = await api<AudiusPlaylist[]>('/playlists/search', { query, limit });
+  return data.map(mapPlaylist).filter((p) => p.trackCount > 1);
+}
+
 export async function playlist(id: string): Promise<Playlist | null> {
   if (DEMO) return { ...demoPlaylists(1)[0], id, tracks: demoTracks(14, id) };
   const [meta] = await api<AudiusPlaylist[]>(`/playlists/${encodeURIComponent(id)}`);

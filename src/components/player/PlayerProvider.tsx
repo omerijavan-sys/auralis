@@ -7,6 +7,7 @@ import { artworkColors, seedColor } from '@/lib/color';
 import { androidPlayer } from '@/lib/android';
 import { logOriginalPlay } from '@/lib/originals';
 import { downloadedRow } from '@/lib/downloads';
+import { similarTracks } from '@/lib/similar';
 
 export type Repeat = 'off' | 'all' | 'one';
 export type FxPreset = 'flat' | 'bass' | 'vocal' | 'night' | 'club' | 'acoustic';
@@ -55,6 +56,9 @@ interface PlayerState {
 
 interface PlayerApi extends PlayerState {
   playTracks: (tracks: Track[], start?: number, opts?: { vibe?: Vibe | null }) => void;
+  playSong: (t: Track) => void; // this song, then songs like it
+  addAllToQueue: (t: Track[]) => void;
+  clearUpcoming: () => void;
   playVibe: (vibe: Vibe) => Promise<void>;
   playNext: (t: Track) => void;
   addToQueue: (t: Track) => void;
@@ -94,6 +98,7 @@ export function usePlayer(): PlayerApi {
 
 const FX_KEY = 'auralis.fx.v1';
 const VOL_KEY = 'auralis.volume';
+const LAST_KEY = 'auralis.last.v1';
 
 export function PlayerProvider({ children, seed, seedView = 'none' }: { children: ReactNode; seed?: Track[]; seedView?: PlayerState['view'] }) {
   const [s, setS] = useState<PlayerState>(() => ({
@@ -117,7 +122,8 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
   const listened = useRef({ key: '', seconds: 0, logged: false, lastTick: 0 });
   const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const refilling = useRef(false);
+  const refilling = useRef<Promise<void> | null>(null);
+  const queueGen = useRef(0); // changes when a new queue starts, so late results are dropped
 
   const set = useCallback((p: Partial<PlayerState> | ((x: PlayerState) => Partial<PlayerState>)) => {
     setS((x) => ({ ...x, ...(typeof p === 'function' ? p(x) : p) }));
@@ -306,32 +312,39 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
 
   /* ----------------------------- queue ----------------------------- */
 
-  const refill = useCallback(async () => {
+  const refill = useCallback((seed?: Track): Promise<void> => {
     const st = sRef.current;
-    if (refilling.current) return;
-    if (st.vibe?.id === 'dj' || (!st.vibe && !st.autoplay)) return; // the DJ fills its own queue
-    refilling.current = true;
-    try {
-      const seen = new Set(st.queue.map((q) => q.key));
-      let more: Track[] = [];
-      if (st.vibe) {
-        more = await searchTracks(st.vibe.search.query ?? '', { genre: st.vibe.search.genre, mood: st.vibe.search.mood, limit: 40, offset: st.queue.length });
-        if (more.filter((t) => !seen.has(t.key)).length < 3) more = [...more, ...(await trending({ genre: st.vibe.search.genre, time: 'month', limit: 40 }))];
-      } else {
-        const g = st.current?.genre ?? undefined;
-        more = await trending({ genre: g, time: 'month', limit: 40 });
+    if (refilling.current) return refilling.current;
+    if (st.vibe?.id === 'dj' || (!st.vibe && !st.autoplay)) return Promise.resolve(); // the DJ fills its own queue
+    const gen = queueGen.current;
+    const job = (async () => {
+      try {
+        const seen = new Set(st.queue.map((q) => q.key));
+        let fresh: Track[] = [];
+        const like = seed ?? st.current;
+        if (st.vibe) {
+          let more = await searchTracks(st.vibe.search.query ?? '', { genre: st.vibe.search.genre, mood: st.vibe.search.mood, limit: 40, offset: st.queue.length });
+          if (more.filter((t) => !seen.has(t.key)).length < 3) more = [...more, ...(await trending({ genre: st.vibe.search.genre, time: 'month', limit: 40 }))];
+          fresh = more.filter((t) => !seen.has(t.key));
+          for (let i = fresh.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+          }
+        } else if (like) {
+          fresh = await similarTracks(like, seen);
+        }
+        if (fresh.length && gen === queueGen.current) {
+          const queue = [...sRef.current.queue, ...fresh.slice(0, 15)];
+          sRef.current = { ...sRef.current, queue };
+          set({ queue });
+        }
+      } catch {
+        /* try again next time */
       }
-      const fresh = more.filter((t) => !seen.has(t.key));
-      for (let i = fresh.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
-      }
-      if (fresh.length) set((x) => ({ queue: [...x.queue, ...fresh.slice(0, 15)] }));
-    } catch {
-      /* try again next time */
-    } finally {
-      refilling.current = false;
-    }
+    })();
+    refilling.current = job;
+    job.finally(() => { if (refilling.current === job) refilling.current = null; });
+    return job;
   }, [set]);
 
   const goTo = useCallback(
@@ -341,7 +354,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
       if (!t) return;
       set({ index: i });
       load(t, { play });
-      if (st.queue.length - i <= 3) refill();
+      if (st.queue.length - i <= 3) refill(t);
     },
     [load, refill, set],
   );
@@ -493,12 +506,56 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
   const playTracks = useCallback(
     (tracks: Track[], start = 0, opts: { vibe?: Vibe | null } = {}) => {
       if (!tracks.length) return;
+      queueGen.current++;
+      refilling.current = null;
       sRef.current = { ...sRef.current, queue: tracks, vibe: opts.vibe ?? null };
       set({ queue: tracks, vibe: opts.vibe ?? null });
       goTo(Math.max(0, Math.min(start, tracks.length - 1)));
     },
     [goTo, set],
   );
+
+  const playSong = useCallback((t: Track) => playTracks([t], 0), [playTracks]);
+
+  const addAllToQueue = useCallback((list: Track[]) => {
+    if (!list.length) return;
+    if (!sRef.current.current) return playTracks(list);
+    set((x) => ({ queue: [...x.queue, ...list] }));
+    notify(`${list.length} songs added to the queue`);
+  }, [notify, playTracks, set]);
+
+  const clearUpcoming = useCallback(() => set((x) => ({ queue: x.queue.slice(0, x.index + 1) })), [set]);
+
+  // Come back to the song you left, where you left it (paused).
+  useEffect(() => {
+    if (seed?.length) return;
+    try {
+      const last = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as { queue: Track[]; index: number; position: number } | null;
+      const t = last?.queue[last.index];
+      if (!last || !t || sRef.current.current) return;
+      set({ queue: last.queue, index: last.index, current: t, position: last.position, duration: t.duration });
+      artworkColors(t.artworkLarge ?? t.artwork, t.key).then((colors) => set({ colors }));
+    } catch {
+      /* start fresh */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const save = () => {
+      const st = sRef.current;
+      if (!st.current || st.index < 0) return;
+      const from = Math.max(0, st.index - 10);
+      try {
+        localStorage.setItem(LAST_KEY, JSON.stringify({ queue: st.queue.slice(from, from + 60), index: st.index - from, position: active.current?.currentTime || st.position }));
+      } catch {
+        /* storage full */
+      }
+    };
+    const iv = setInterval(() => { if (sRef.current.playing) save(); }, 5000);
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', save);
+    return () => { clearInterval(iv); window.removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', save); };
+  }, []);
 
   const playVibe = useCallback(
     async (vibe: Vibe) => {
@@ -663,7 +720,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
 
   const api = useMemo<PlayerApi>(() => ({
     ...s,
-    playTracks, playVibe, playNext, addToQueue, removeAt, jumpTo: (i) => goTo(i), toggle, pause, resume, next, prev, seek, setVolume,
+    playTracks, playSong, addAllToQueue, clearUpcoming, playVibe, playNext, addToQueue, removeAt, jumpTo: (i) => goTo(i), toggle, pause, resume, next, prev, seek, setVolume,
     toggleShuffle: () => set((x) => ({ shuffle: !x.shuffle })),
     cycleRepeat: () => set((x) => ({ repeat: x.repeat === 'off' ? 'all' : x.repeat === 'all' ? 'one' : 'off' })),
     setAutoplay: (b) => set({ autoplay: b }),
@@ -677,7 +734,7 @@ export function PlayerProvider({ children, seed, seedView = 'none' }: { children
     getAnalyser: () => (sRef.current.fxReady ? graph.current?.analyser ?? null : null),
     getTime: () => active.current?.currentTime ?? 0,
     syncTo,
-  }), [s, playTracks, playVibe, playNext, addToQueue, removeAt, goTo, toggle, pause, resume, next, prev, seek, setVolume, set, setFx, setSleep, notify, syncTo]);
+  }), [s, playTracks, playSong, addAllToQueue, clearUpcoming, playVibe, playNext, addToQueue, removeAt, goTo, toggle, pause, resume, next, prev, seek, setVolume, set, setFx, setSleep, notify, syncTo]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
